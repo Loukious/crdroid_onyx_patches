@@ -9,10 +9,10 @@ new file mode 100644
 +    <string name="otg_toggle_summary">Allow the USB Type-C port to detect OTG adapters. Turns off automatically after 10 minutes idle</string>
 +</resources>
 diff --git a/res/xml/evolution_settings_miscellaneous.xml b/res/xml/evolution_settings_miscellaneous.xml
-index 82a86fd..a5d7812 100644
+index 47f456a..ef99815 100644
 --- a/res/xml/evolution_settings_miscellaneous.xml
 +++ b/res/xml/evolution_settings_miscellaneous.xml
-@@ -130,6 +130,11 @@
+@@ -143,6 +143,11 @@
              android:summary="@string/hide_status_bar_in_screenshot_summary"
              android:defaultValue="false" />
  
@@ -21,9 +21,9 @@ index 82a86fd..a5d7812 100644
 +            android:title="@string/otg_toggle_title"
 +            android:summary="@string/otg_toggle_summary" />
 +
-     </PreferenceCategory>
- 
-     <PreferenceCategory
+         <!-- Screen capture -->
+         <org.evolution.settings.preferences.GlobalSettingSwitchPreference
+             android:key="hide_screen_capture_status"
 diff --git a/src/org/evolution/settings/preferences/OtgSwitchPreference.java b/src/org/evolution/settings/preferences/OtgSwitchPreference.java
 new file mode 100644
 index 0000000..0dd38f7

@@ -362,10 +362,10 @@ index 0000000000000..22e86b88fcbf2
 +    }
 +}
 diff --git a/packages/SystemUI/pods/brightness/src/main/data/repository/ScreenBrightnessDisplayManagerRepository.kt b/packages/SystemUI/pods/brightness/src/main/data/repository/ScreenBrightnessDisplayManagerRepository.kt
-index 3719994e7de22..cfcd9f54b7352 100644
+index 58bf92efe4807..e76b68369bfc5 100644
 --- a/packages/SystemUI/pods/brightness/src/main/data/repository/ScreenBrightnessDisplayManagerRepository.kt
 +++ b/packages/SystemUI/pods/brightness/src/main/data/repository/ScreenBrightnessDisplayManagerRepository.kt
-@@ -66,22 +66,27 @@ constructor(
+@@ -69,23 +69,28 @@ constructor(
      @Application private val context: Context,
  ) : ScreenBrightnessRepository {
  
@@ -377,22 +377,24 @@ index 3719994e7de22..cfcd9f54b7352 100644
              for (call in apiQueue) {
 -                val bounds = getMinMaxLinearBrightness()
 -                val value = call.value.clamp(bounds.first, bounds.second).floatValue
+-                val targetDisplayId = displayId.value
                  when (call) {
 -                    is SetBrightnessMethod.Temporary -> {
--                        displayManager.setTemporaryBrightness(displayId, value)
+-                        displayManager.setTemporaryBrightness(targetDisplayId, value)
 -                    }
 -                    is SetBrightnessMethod.Permanent -> {
--                        displayManager.setBrightness(displayId, value)
+-                        displayManager.setBrightness(targetDisplayId, value)
 +                    ToggleBrightnessMode -> toggleBrightnessModeInternal()
 +                    is SetBrightnessMethod -> {
 +                        val bounds = getMinMaxLinearBrightness()
 +                        val value = call.value.clamp(bounds.first, bounds.second).floatValue
++                        val targetDisplayId = displayId.value
 +                        when (call) {
 +                            is SetBrightnessMethod.Temporary -> {
-+                                displayManager.setTemporaryBrightness(displayId, value)
++                                displayManager.setTemporaryBrightness(targetDisplayId, value)
 +                            }
 +                            is SetBrightnessMethod.Permanent -> {
-+                                displayManager.setBrightness(displayId, value)
++                                displayManager.setBrightness(targetDisplayId, value)
 +                            }
 +                        }
 +                        logBrightnessChange(call is SetBrightnessMethod.Permanent, value)
@@ -402,7 +404,7 @@ index 3719994e7de22..cfcd9f54b7352 100644
              }
          }
      }
-@@ -194,6 +199,10 @@ constructor(
+@@ -200,6 +205,10 @@ constructor(
      }
  
      override fun toggleBrightnessMode() {
@@ -413,7 +415,7 @@ index 3719994e7de22..cfcd9f54b7352 100644
          val enabled = isAutoBrightnessEnabled()
          Settings.System.putIntForUser(
              context.contentResolver,
-@@ -204,7 +213,11 @@ constructor(
+@@ -210,7 +219,11 @@ constructor(
          )
      }
  
@@ -427,7 +429,7 @@ index 3719994e7de22..cfcd9f54b7352 100644
  
          @JvmInline
 diff --git a/packages/SystemUI/pods/brightness/src/test/data/repository/ScreenBrightnessDisplayManagerRepositoryTest.kt b/packages/SystemUI/pods/brightness/src/test/data/repository/ScreenBrightnessDisplayManagerRepositoryTest.kt
-index 1a67800c02a77..492fab03dafc7 100644
+index 6f93d9c7e944d..8e9f9513e6718 100644
 --- a/packages/SystemUI/pods/brightness/src/test/data/repository/ScreenBrightnessDisplayManagerRepositoryTest.kt
 +++ b/packages/SystemUI/pods/brightness/src/test/data/repository/ScreenBrightnessDisplayManagerRepositoryTest.kt
 @@ -21,6 +21,8 @@ import android.hardware.display.BrightnessInfo.BRIGHTNESS_MAX_REASON_NONE
@@ -439,7 +441,7 @@ index 1a67800c02a77..492fab03dafc7 100644
  import android.view.Display
  import androidx.test.ext.junit.runners.AndroidJUnit4
  import androidx.test.filters.SmallTest
-@@ -48,6 +50,8 @@ import org.mockito.ArgumentMatchers.anyFloat
+@@ -49,6 +51,8 @@ import org.mockito.ArgumentMatchers.anyFloat
  import org.mockito.ArgumentMatchers.anyInt
  import org.mockito.Mock
  import org.mockito.Mockito.never
@@ -448,15 +450,7 @@ index 1a67800c02a77..492fab03dafc7 100644
  import org.mockito.Mockito.verify
  import org.mockito.junit.MockitoJUnit
  import org.mockito.junit.MockitoRule
-@@ -78,6 +82,7 @@ class ScreenBrightnessDisplayManagerRepositoryTest : SysuiTestCase() {
-                 logcatTableLogBuffer(kosmos, "screenBrightness"),
-                 kosmos.applicationCoroutineScope,
-                 kosmos.testDispatcher,
-+                context,
-             )
- 
-         whenever(displayManager.getDisplay(displayId)).thenReturn(display)
-@@ -224,6 +229,106 @@ class ScreenBrightnessDisplayManagerRepositoryTest : SysuiTestCase() {
+@@ -272,6 +276,106 @@ class ScreenBrightnessDisplayManagerRepositoryTest : SysuiTestCase() {
              }
          }
  
@@ -748,10 +742,10 @@ index 8ed96874e06b1..ad58b85517be5 100644
      state: MutableSceneTransitionLayoutState,
      editMode: Flow<Boolean>,
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/viewmodel/QSFragmentComposeViewModel.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/viewmodel/QSFragmentComposeViewModel.kt
-index 852034940f73b..ce5e451289776 100644
+index 437ad745481f2..01c59166f8dfe 100644
 --- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/viewmodel/QSFragmentComposeViewModel.kt
 +++ b/packages/SystemUI/src/com/android/systemui/qs/composefragment/viewmodel/QSFragmentComposeViewModel.kt
-@@ -299,8 +299,8 @@ constructor(
+@@ -310,8 +310,8 @@ constructor(
          }
      }
  
@@ -761,4 +755,4 @@ index 852034940f73b..ce5e451289776 100644
 +        get() = containerViewModel.brightnessSliderViewModel.shouldBlockTouchesForMirror
  
      val isBrightnessSliderVisible: Boolean
-         get() = containerViewModel.isBrightnessSliderVisible
+         get() = containerViewModel.isBrightnessSliderVisible && !brightnessInGrid
