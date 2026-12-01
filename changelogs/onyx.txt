@@ -1,6 +1,12 @@
 Evolution X 17.0 — POCO F7 (onyx) — unofficial builds by Loukious
 https://github.com/Loukious/crave_aosp_builder/discussions
 
+2026-12-01 (12.4)
+- Update the Balanced kernel to Linux 6.18.65.
+- Fix a USB tethering teardown hang that could require a reboot.
+- Sync Evolution X sources, including the merged Now Playing fix.
+- Rebase the Onyx brightness and Evolver OTG patches.
+
 2026-11-20 (12.4)
 - Update the kernel to Linux 6.18.63 with KernelSU Next and
   built-in WildKernels SUSFS; no separate SUSFS module is needed.
