@@ -1,5 +1,7 @@
 # Evolution X 17 `onyx` patch set
 
+Telegram: [Android ROM and kernel announcements](https://t.me/LoukiousAndroid)
+
 Everything I carry on top of upstream Evolution X for the POCO F7 (`onyx`),
 kept as patches so the tree can be `repo sync`'d freely and re-patched
 afterwards. Driven by `apply.sh`.
