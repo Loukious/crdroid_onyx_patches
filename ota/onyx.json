@@ -1,6 +1,25 @@
 {
   "response": [
     {
+      "filename": "EvolutionX-17.0-20261201-onyx-12.4-Unofficial.zip",
+      "size": 5006120721,
+      "sha256": "1e480e6082160c6596812930617469145cd82be12d2323d905b9ce7bc7d34d8a",
+      "timestamp": 1796118681,
+      "version": "12.4",
+      "buildtype": "userdebug",
+      "md5": "e325fb8b2f9573466c73594a5427944b",
+      "maintainer": "Loukious",
+      "oem": "Xiaomi",
+      "device": "POCO F7",
+      "download": "https://downloads.sourceforge.net/project/onyx-evox-loukious/EvolutionX-17.0-20261201-onyx-12.4-Unofficial.zip",
+      "forum": "https://github.com/Loukious/crave_aosp_builder/discussions",
+      "firmware": "https://sourceforge.net/projects/onyx-evox-loukious/files/",
+      "paypal": "https://buymeacoffee.com/loukious",
+      "github": "Loukious",
+      "os_sdk_level": 37,
+      "os_patch_level": "2026-11-01"
+    },
+    {
       "filename": "EvolutionX-17.0-20261120-onyx-12.4-Unofficial.zip",
       "size": 5265410584,
       "sha256": "f760765501a301d27745a2c1b0661ecf37c82efc2bb7c94b116128be2f4bce65",
