@@ -1,6 +1,12 @@
 Evolution X 17.0 — POCO F7 (onyx) — unofficial builds by Loukious
 https://github.com/Loukious/crave_aosp_builder/discussions
 
+2026-12-02 (12.4)
+- Include the December 2026 Android security patch level.
+- Sync Evolution X sources, including the updated dual-shade gestures
+  and header controls.
+- Rebase the Onyx brightness gesture fix for the updated Quick Settings.
+
 2026-12-01 (12.4)
 - Update the Balanced kernel to Linux 6.18.65.
 - Fix a USB tethering teardown hang that could require a reboot.
