@@ -1,6 +1,12 @@
 Evolution X 17.0 — POCO F7 (onyx) — unofficial builds by Loukious
 https://github.com/Loukious/crave_aosp_builder/discussions
 
+2026-12-08 (12.5)
+- Update to Evolution X 12.5 and sync the latest platform sources.
+- Improve notification shade scrolling and Quick Settings expansion,
+  including when the charging pulse is active.
+- Fix an Onyx auto-brightness deadlock that could restart Android.
+
 2026-12-02 (12.4)
 - Include the December 2026 Android security patch level.
 - Sync Evolution X sources, including the updated dual-shade gestures
