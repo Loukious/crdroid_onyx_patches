@@ -1,0 +1,1651 @@
+diff --git a/parts/Android.bp b/parts/Android.bp
+index 4caf098..123db77 100644
+--- a/parts/Android.bp
++++ b/parts/Android.bp
+@@ -11,6 +11,9 @@ android_app {
+     platform_apis: true,
+     privileged: true,
+     system_ext_specific: true,
++    required: [
++        "privapp-permissions-com.xiaomi.settings",
++    ],
+     static_libs: [
+         "androidx.core_core",
+         "androidx.preference_preference",
+@@ -18,3 +21,11 @@ android_app {
+         "vendor.xiaomi.hardware.displayfeature_aidl-V2-java",
+     ],
+ }
++
++prebuilt_etc {
++    name: "privapp-permissions-com.xiaomi.settings",
++    src: "permissions/privapp-permissions-com.xiaomi.settings.xml",
++    relative_install_path: "permissions",
++    filename_from_src: true,
++    system_ext_specific: true,
++}
+diff --git a/parts/AndroidManifest.xml b/parts/AndroidManifest.xml
+index bc9a1e9..532ad75 100644
+--- a/parts/AndroidManifest.xml
++++ b/parts/AndroidManifest.xml
+@@ -12,6 +12,12 @@
+     <uses-permission android:name="android.permission.INTERACT_ACROSS_USERS_FULL" />
+     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+     <uses-permission android:name="android.permission.ACCESS_SURFACE_FLINGER" />
++    <uses-permission android:name="android.permission.CAMERA_OPEN_CLOSE_LISTENER" />
++    <uses-permission android:name="android.permission.MANAGE_ACTIVITY_TASKS" />
++    <uses-permission android:name="android.permission.MANAGE_GAME_MODE" />
++    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
++    <uses-permission android:name="android.permission.SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE" />
++    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+ 
+     <application
+         android:label="@string/app_name"
+@@ -36,6 +42,25 @@
+             android:permission="ColorService">
+         </service>
+ 
++        <service
++            android:name=".thermal.ThermalProfileService"
++            android:exported="false" />
++
++        <activity
++            android:name=".thermal.ThermalProfilesActivity"
++            android:exported="true"
++            android:label="@string/thermal_profiles_title">
++            <intent-filter>
++                <action android:name="com.android.settings.action.EXTRA_SETTINGS" />
++            </intent-filter>
++            <meta-data
++                android:name="com.android.settings.category"
++                android:value="com.android.settings.category.ia.battery" />
++            <meta-data
++                android:name="com.android.settings.summary"
++                android:resource="@string/thermal_profiles_summary" />
++        </activity>
++
+     </application>
+ </manifest>
+ 
+diff --git a/parts/permissions/privapp-permissions-com.xiaomi.settings.xml b/parts/permissions/privapp-permissions-com.xiaomi.settings.xml
+new file mode 100644
+index 0000000..f24719f
+--- /dev/null
++++ b/parts/permissions/privapp-permissions-com.xiaomi.settings.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<permissions>
++    <privapp-permissions package="com.xiaomi.settings">
++        <permission name="android.permission.MANAGE_GAME_MODE" />
++        <permission name="android.permission.SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE" />
++        <permission name="android.permission.WRITE_SECURE_SETTINGS" />
++    </privapp-permissions>
++</permissions>
+diff --git a/parts/res/menu/thermal_profiles.xml b/parts/res/menu/thermal_profiles.xml
+new file mode 100644
+index 0000000..6223495
+--- /dev/null
++++ b/parts/res/menu/thermal_profiles.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<menu xmlns:android="http://schemas.android.com/apk/res/android">
++    <item
++        android:id="@+id/thermal_profiles_search"
++        android:title="@string/thermal_profiles_search"
++        android:icon="@drawable/ic_search_24dp"
++        android:showAsAction="always|collapseActionView"
++        android:actionViewClass="android.widget.SearchView" />
++</menu>
+diff --git a/parts/res/raw/onyx_thermal_app_groups.json b/parts/res/raw/onyx_thermal_app_groups.json
+new file mode 100644
+index 0000000..3bcd021
+--- /dev/null
++++ b/parts/res/raw/onyx_thermal_app_groups.json
+@@ -0,0 +1,33 @@
++{
++  "source": "POCO F7 HyperOS OS3.0.303.0 PowerKeeper",
++  "international": {
++    "game": "com.studiowildcard.wardrumstudios.ark,com.studiowildcard.wardrumstudios.ark.ncr,com.t2ksports.nba2k19and,com.t2ksports.nba2k18and,com.garena.game.kgvntest,com.netmarble.penta,com.garena.game.kgth,com.garena.game.kgsam,com.garena.game.kgvn,com.garena.game.kgtw,com.garena.game.kgid,com.ngame.allstar.eu,com.ngame.allstar.in,com.miHoYo.bh3.uc,com.netease.hyxd,com.netease.hyxd.mi,com.tencent.tmgp.cf,com.tencent.tmgp.speedmobileEx,com.tencent.tmgp.speedmobile,com.tencent.tmgp.sgame,com.tencent.tmgp.sgamece,com.miHoYo.enterprise.NGHSoD,com.miHoYo.bh3.mi,com.gameloft.android.ANMP.GloftA8HM,com.miHoYo.hkrpg,com.miHoYo.hkrpg.bilibili,com.catdaddy.nba2km,com.miHoYo.bh3global,com.miHoYo.GenshinImpact,com.HoYoverse.hkrpgoversea,com.tgc.sky.android,com.dts.freefiremax,com.roblox.client,com.gameloft.android.ANMP.GloftA9HM,com.ucool.heroesarena,com.nautilus.realcricket,com.supercell.clashofclans,jp.konami.pesam,com.ea.gp.fifamobile,com.activision.callofduty.shooter,com.activision.callofduty.warzone,com.pubg.newstate,com.nautilus.RealCricket3D,com.tencent.ig,com.igg.android.lordsmobile,com.kiloo.subwaysurf,com.king.candycrushsaga",
++    "pubg": "com.tencent.tmgp.pubgm,com.tencent.tmgp.pubgmhd,com.tencent.tmgp.pubgmhdce,com.pubg.imobile",
++    "game2": "com.pubg.krmobile,com.tencent.igce,com.netease.onmyoji.mi,com.netease.onmyoji,com.huoshe.mndwdzz.mi,com.netease.h48,com.netease.h48.mi,com.netease.lx12,com.netease.lx12.mi,com.netease.mrzh,com.netease.mrzh.mi,com.epicgames.fortnite,com.netease.dwrg,com.netease.dwrg.mi,com.tencent.af,com.tencent.tmgp.cod,com.tencent.tmgp.codty,com.tencent.jkchess,com.protopop.brightridge.shiba,com.protopop.brightridge,com.tencent.tmgp.gnyx",
++    "camera": "com.miui.gallery,com.android.camera",
++    "class0": "com.taobao.taobao,com.jingdong.app.mall,com.xunmeng.pinduoduo,com.tencent.mm,com.sina.weibo,com.ss.android.article.lite,com.ss.android.article.news,com.android.browser,com.android.mms,com.tencent.mobileqq,com.taobao.idlefish,com.baidu.searchbox,com.baidu.tieba,com.baidu.searchbox.lite,com.xingin.xhs,com.tencent.news,com.zhihu.android,com.quark.browser,com.tencent.mtt,com.UCMobile,com.ximalaya.ting.android,com.qidian.QDReader,com.xs.fm,com.jingyao.easybike,com.xiaomi.vipaccount,com.duokan.reader,com.xiaomi.market,com.sdu.didi.psnger,com.tencent.android.qqdownloader,com.facebook.katana,com.instagram.android,com.amazon.mShop.android.shopping,com.eg.android.AlipayGphone,com.google.android.gm,com.alibaba.intl.android.apps.poseidon,com.tumblr,com.flickr.android,com.eterno.shortvideos,com.google.android.apps.magazines,com.miui.calculator,com.chrome.beta,com.google.android.apps.messaging,com.quora.android,com.google.android.googlequicksearchbox,com.google.android.apps.docs,com.xiaomi.calendar,com.mi.android.globalFileexplorer,com.whereismytrain.android,com.cricbuzz.android,com.brave.browser,com.dream11.fantasy.cricket.football.kabaddi,com.google.android.apps.youtube.music,com.google.android.apps.googleassistant,com.adobe.reader,com.radio.pocketfm,com.rapido.passenger,com.xiaomi.mi_care,com.amazon.kindle,com.android.vending,com.reglobe.cashify,com.google.android.apps.nbu.paisa.user,com.miui.weather2,com.jio.myjio,org.mozilla.firefox,com.android.chrome,com.microsoft.emmx,com.opera.browser,com.google.android.apps.translate,com.flipkart.android,com.meesho.supply,com.myntra.android,com.flipkart.shopsy,com.ril.ajio,com.tatadigital.tcp,com.olx.southasia,com.bigbasket.mobileapp,com.grofers.customerapp,com.application.zomato,in.swiggy.android,com.Dominos,com.opera.app.news,com.nis.app,com.toi.reader.activities,com.google.android.apps.tachyon,com.facebook.orca,com.whatsapp,im.thebot.messenger,us.zoom.videomeetings,com.discord,org.telegram.messenger,com.snapchat.android,com.truecaller,com.imo.android.imoim,com.linkedin.android,com.twitter.android,com.sbi.lotusintouch,com.sgiggle.production,com.instagram.lite,com.miui.fm,com.vlv.aravali,music.disc.dj.mixer.music.mixer,com.google.android.apps.books,com.audible.application,grit.storytel.app,com.qidian.Int.reader,com.booking,com.airbnb.android,com.agoda.mobile.consumer,cris.org.in.prs.ima,com.ixigo.train.ixitrain,com.makemytrip,com.jio.media.jiobeats,com.nextbillion.groww,com.zeptoconsumerapp,com.phdv.universal,app.mycountrydelight.in.countrydelight,com.ss.android.lark.kami,com.bigwinepot.nwdn.international,com.yahoo.mobile.client.android.mail,com.xiaomi.mipicks,com.mi.global.shop,com.tinder,com.amazon.atozm,com.amazon.sellermobile.android,com.eterno,com.bsbportal.music,com.reddit.frontpage,in.amazon.mShop.android.shopping,cn.wps.moffice_eng,com.google.android.apps.nbu.files,com.jpl.jiomart,com.miui.player,com.phonepe.app,com.myairtelapp,net.one97.paytm,com.spotify.music,com.pinterest,com.microsoft.office.outlook,com.duolingo,com.microblink.photomath,org.altruist.BajajExperia,com.msf.angelmobile,com.indeed.android.jobsearch,com.microsoft.teams,com.facebook.lite,com.yandex.browser,com.whatsapp.w4b,com.opera.mini.native,com.camerasideas.instashot,com.phonepe.app.business,com.google.android.apps.subscriptions.red,com.dubox.drive,com.google.ar.lens,com.google.android.apps.youtube.creator,com.mventus.selfcare.activity,com.zerodha.kite3,com.games24x7.my11circle.fantasycricket,com.cv.docscanner,com.dreamplug.androidapp,com.axis.mobile,com.csam.icici.bank.imobile,com.theporter.android.customerapp,in.juspay.nammayatri,com.instagram.barcelona",
++    "evaluation": "com.ludashi.benchmark,com.ludashi.benchmark2,com.antutu.benchmark.bench64,com.antutu.videobench,com.antutu.ABenchMark5,com.antutu.ABenchMark.GL2,com.antutu.tester,com.antutu.ABenchMark,com.antutu.benchmark.full,org.zwanoo.android.speedtest,com.antutu.ABenchMark.lite,com.antutu.aibenchmark,com.ludashi.aibench,com.glbenchmark.glbenchmark27,com.andromeda.androbench2,com.primatelabs.geekbench,com.primatelabs.geekbench5c,com.primatelabs.geekbench5,com.primatelabs.geekbench4.corporate,net.kishonti.gfxbench.gl.v40001.corporate,org.benchmark.demo,com.android.gputest,android.test.app,com.primatelabs.geekbench5.corporate,net.kishonti.gfxbench.vulkan.v50000.corporate,ioncannon.com.andspecmod,skynet.cputhrottlingtest,com.ioncannon.cpuburn.gpugflops,org.zwanoo.android.speedtest.china,com.music.videogame,com.qihoo360.ludashi.cooling,cn.opda.android.activity,com.shouji.cesupaofen,com.colola.mobiletest,ws.j7uxli.a6urcd,com.gamebench.metricscollector,com.huahua.test,com.futuremark.dmandroid.application,com.eembc.coremark,com.rightware.BasemarkOSII,com.greenecomputing.linpack,eu.chainfire.cfbench,com.primatelabs.geekbench3,com.quicinc.vellamo,com.aurorasoftworks.quadrant.ui.advanced,com.aurorasoftworks.quadrant.ui.standard,eu.chainfire.perfmon,com.evozi.deviceid,com.finalwire.aida64,com.cpuid.cpu_z,rs.in.luka.android.pi,com.uzywpq.cqlzahm,com.xidige.androidinfo,com.appems.hawkeye,com.tyyj89.androidsuperinfo,com.ft1gp,ws.k6t2we.b4zyjdjv,com.myapp.dongxie_app1,com.shoujijiance.zj,com.qrj.test,com.appems.testonetest,com.primatelabs.geekbench6,com.primatelabs.geekbench6.corporate,net.kishonti.gfxbench.vulkan.v50000.corporate,net.kishonti.gfxbench.vulkan.v50005.corporate",
++    "navigation": "com.baidu.BaiduMap,com.autonavi.minimap,com.tencent.map,com.tmri.app.main,com.MobileTicket,com.sdu.didi.gsui,com.didi.es.psngr,com.fabernovel.ratp,rge.tech.usuarios,com.mtr.mtrmobile,com.google.android.apps.maps,com.mapswithme.maps.pro,in.swiggy.deliveryapp,com.rapido.rider,com.waze,com.olacabs.oladriver,com.google.android.apps.mapslite,com.mmi.maps,com.gps.map.navigation.live.map.gss,com.olacabs.customer,com.ubercab,com.ubercab.driver",
++    "video": "com.miui.mediaviewer,com.miui.video,tv.danmaku.bili,com.qiyi.video,com.qiyi.video.pad,com.tencent.qqlive,com.tencent.videolite.android,com.ss.android.ugc.aweme,com.smile.gifmaker,com.ss.android.ugc.aweme.lite,com.ss.android.ugc.live,com.youku.phone,com.kuaishou.nebula,com.ss.android.article.video,air.tv.douyu.android,com.duowan.kiwi,com.duowan.mobile,cn.cntv,com.babycloud.hanju,com.hunantv.imgo.activity,com.google.android.youtube,com.smartapps.videodownloaderfortiktok,com.gotokeep.keep,in.startv.hotstar,com.mast.status.video.edit,org.videolan.vlc,com.sonyliv,com.mxtech.videoplayer.ad,com.video.fun.app,com.eterno.shortvideos,com.nexstreaming.app.kinemasterfree,com.instagram.android,com.camerasideas.instashot,com.graymatrix.did,com.next.innovation.takatak,com.vido.particle.ly.lyrical.status.maker,com.biomes.vanced,vinkle.video.editor,com.google.android.apps.photos,com.netflix.mediaclient,com.pixlud.beautypluscam,com.google.android.videos,com.nemo.vidmate,com.amazon.avod.thirdpartyclient,tv.twitch.android.app,com.jio.jioplay.tv,com.jio.media.ondemand,in.mohalla.video,in.mohalla.sharechat,com.playit.videoplayer,com.amazon.minitv.android.app,com.google.android.apps.youtube.kids,com.suntv.sunnxt",
++    "demo": "com.xiaomi.mihomemanager",
++    "huanji": "com.miui.huanji,com.hema.spottransfer,com.tencent.transfer,com.qqwj.clonedata,com.tencent.qqpim,com.vivo.easyshare,com.xiaomi.midrop,sharefiles.sharemusic.shareapps.filetransfer,com.google.android.apps.restore,share.sharekaro.pro",
++    "arvr": "com.futuremark.dmandroid.application",
++    "yuanshen": "com.miHoYo.Yuanshen,com.miHoYo.GenshinImpact,com.miHoYo.ys.mi,com.miHoYo.ys.bilibili,com.tencent.tmgp.sgame,com.tencent.tmgp.sgamece,com.tencent.tmgp.pubgmhd,com.tencent.lolm,com.tencent.ig",
++    "xingtie": "com.miHoYo.hkrpg,com.miHoYo.hkrpg.bilibili"
++  },
++  "china": {
++    "game": "com.studiowildcard.wardrumstudios.ark,com.studiowildcard.wardrumstudios.ark.ncr,com.t2ksports.nba2k19and,com.t2ksports.nba2k18and,com.garena.game.kgvntest,com.netmarble.penta,com.garena.game.kgth,com.garena.game.kgsam,com.garena.game.kgvn,com.garena.game.kgtw,com.garena.game.kgid,com.ngame.allstar.eu,com.ngame.allstar.in,com.miHoYo.bh3.uc,com.netease.hyxd,com.netease.hyxd.mi,com.tencent.tmgp.cf,com.tencent.tmgp.speedmobileEx,com.tencent.tmgp.speedmobile,com.miHoYo.enterprise.NGHSoD,com.miHoYo.bh3.mi,com.gameloft.android.ANMP.GloftA8HM",
++    "pubg": "com.tencent.tmgp.pubgm,com.tencent.tmgp.pubgmhdce",
++    "game2": "com.pubg.krmobile,com.tencent.igce,com.netease.onmyoji.mi,com.netease.onmyoji,com.huoshe.mndwdzz.mi,com.netease.h48,com.netease.h48.mi,com.netease.lx12,com.netease.lx12.mi,com.netease.mrzh,com.netease.mrzh.mi,com.epicgames.fortnite,com.netease.dwrg,com.netease.dwrg.mi,com.tencent.af,com.tencent.tmgp.cod,com.tencent.tmgp.codty,com.tencent.jkchess,com.protopop.brightridge.shiba,com.protopop.brightridge,com.tencent.tmgp.gnyx",
++    "camera": "com.miui.gallery,com.android.camera",
++    "class0": "com.taobao.taobao,com.jingdong.app.mall,com.xunmeng.pinduoduo,com.tencent.mm,com.sina.weibo,com.ss.android.article.lite,com.ss.android.article.news,com.android.browser,com.android.mms,com.tencent.mobileqq,com.taobao.idlefish,com.baidu.searchbox,com.baidu.tieba,com.baidu.searchbox.lite,com.xingin.xhs,com.tencent.news,com.zhihu.android,com.quark.browser,com.tencent.mtt,com.UCMobile,com.ximalaya.ting.android,com.qidian.QDReader,com.xs.fm,com.jingyao.easybike,com.xiaomi.vipaccount,com.duokan.reader,com.xiaomi.market,com.sdu.didi.psnger,com.tencent.android.qqdownloader,com.facebook.katana,com.instagram.android,com.amazon.mShop.android.shopping,com.eg.android.AlipayGphone",
++    "evaluation": "com.ludashi.benchmark,com.ludashi.benchmark2,com.antutu.benchmark.bench64,com.antutu.videobench,com.antutu.ABenchMark5,com.antutu.ABenchMark.GL2,com.antutu.tester,com.antutu.ABenchMark,com.antutu.benchmark.full,org.zwanoo.android.speedtest,com.antutu.ABenchMark.lite,com.antutu.aibenchmark,com.ludashi.aibench,com.glbenchmark.glbenchmark27,com.andromeda.androbench2,com.primatelabs.geekbench,com.primatelabs.geekbench5c,com.primatelabs.geekbench5,com.primatelabs.geekbench4.corporate,net.kishonti.gfxbench.gl.v40001.corporate,org.benchmark.demo,com.android.gputest,android.test.app,com.primatelabs.geekbench5.corporate,net.kishonti.gfxbench.vulkan.v50000.corporate,ioncannon.com.andspecmod,skynet.cputhrottlingtest,com.ioncannon.cpuburn.gpugflops,org.zwanoo.android.speedtest.china,com.music.videogame,com.qihoo360.ludashi.cooling,cn.opda.android.activity,com.shouji.cesupaofen,com.colola.mobiletest,ws.j7uxli.a6urcd,com.gamebench.metricscollector,com.huahua.test,com.futuremark.dmandroid.application,com.eembc.coremark,com.rightware.BasemarkOSII,com.greenecomputing.linpack,eu.chainfire.cfbench,com.primatelabs.geekbench3,com.quicinc.vellamo,com.aurorasoftworks.quadrant.ui.advanced,com.aurorasoftworks.quadrant.ui.standard,eu.chainfire.perfmon,com.evozi.deviceid,com.finalwire.aida64,com.cpuid.cpu_z,rs.in.luka.android.pi,com.uzywpq.cqlzahm,com.xidige.androidinfo,com.appems.hawkeye,com.tyyj89.androidsuperinfo,com.ft1gp,ws.k6t2we.b4zyjdjv,com.myapp.dongxie_app1,com.shoujijiance.zj,com.qrj.test,com.appems.testonetest,com.primatelabs.geekbench6,com.primatelabs.geekbench6.corporate,net.kishonti.gfxbench.vulkan.v50000.corporate,net.kishonti.gfxbench.vulkan.v50005.corporate",
++    "navigation": "com.baidu.BaiduMap,com.autonavi.minimap,com.tencent.map,com.tmri.app.main,com.MobileTicket,com.sdu.didi.gsui,com.didi.es.psngr,com.fabernovel.ratp,rge.tech.usuarios,com.mtr.mtrmobile,com.google.android.apps.maps,com.mapswithme.maps.pro",
++    "video": "com.miui.mediaviewer,com.miui.video,tv.danmaku.bili,com.qiyi.video,com.qiyi.video.pad,com.tencent.qqlive,com.tencent.videolite.android,com.ss.android.ugc.aweme,com.smile.gifmaker,com.ss.android.ugc.aweme.lite,com.ss.android.ugc.live,com.youku.phone,com.kuaishou.nebula,com.ss.android.article.video,air.tv.douyu.android,com.duowan.kiwi,com.duowan.mobile,cn.cntv,com.babycloud.hanju,com.hunantv.imgo.activity,com.google.android.youtube,com.smartapps.videodownloaderfortiktok,com.gotokeep.keep",
++    "demo": "com.xiaomi.mihomemanager",
++    "huanji": "com.miui.huanji,com.hema.spottransfer,com.tencent.transfer,com.qqwj.clonedata,com.tencent.qqpim",
++    "arvr": "com.futuremark.dmandroid.application",
++    "yuanshen": "com.miHoYo.Yuanshen,com.miHoYo.GenshinImpact,com.miHoYo.ys.mi,com.miHoYo.ys.bilibili,com.tencent.tmgp.sgame,com.tencent.tmgp.sgamece,com.tencent.tmgp.pubgmhd,com.tencent.lolm,com.tencent.ig",
++    "xingtie": "com.miHoYo.hkrpg,com.miHoYo.hkrpg.bilibili"
++  }
++}
+diff --git a/parts/res/raw/onyx_thermal_profile_maps.json b/parts/res/raw/onyx_thermal_profile_maps.json
+new file mode 100644
+index 0000000..3c8f2b1
+--- /dev/null
++++ b/parts/res/raw/onyx_thermal_profile_maps.json
+@@ -0,0 +1,121 @@
++{
++  "source": "POCO F7 HyperOS OS3.0.303.0 thermal daemon maps",
++  "regions": {
++    "7.10.0": "global",
++    "7.10.1": "global",
++    "7.11.0": "global",
++    "7.11.1": "global",
++    "7.12.0": "global",
++    "7.19.0": "global",
++    "7.21.0": "india",
++    "7.21.1": "india",
++    "7.22.0": "india",
++    "7.29.0": "india"
++  },
++  "maps": {
++    "global": {
++      "0": "thermal-gl-normal.conf",
++      "1": "thermal-gl-huanji.conf",
++      "5": "thermal-gl-phone.conf",
++      "6": "thermal-gl-nolimits.conf",
++      "7": "thermal-gl-class0.conf",
++      "9": "thermal-gl-arvr.conf",
++      "10": "thermal-gl-navigation.conf",
++      "11": "thermal-gl-video.conf",
++      "14": "thermal-gl-videochat.conf",
++      "15": "thermal-gl-camera.conf",
++      "16": "thermal-gl-4k.conf",
++      "17": "thermal-gl-4k.conf",
++      "18": "thermal-gl-tgame.conf",
++      "19": "thermal-gl-mgame.conf",
++      "20": "thermal-gl-yuanshen.conf",
++      "25": "thermal-gl-xingtie.conf",
++      "26": "thermal-gl-highfps.conf",
++      "50": "thermal-gl-per-normal.conf",
++      "57": "thermal-gl-per-class0.conf",
++      "61": "thermal-gl-per-video.conf",
++      "76": "thermal-gl-highfps.conf",
++      "500": "thermal-gl-hp-normal.conf",
++      "501": "thermal-gl-hp-mgame.conf",
++      "700": "thermal-gl-cgame.conf",
++      "701": "thermal-gl-cclassvideo.conf",
++      "703": "thermal-gl-recharge.conf"
++    },
++    "india": {
++      "0": "thermal-in-normal.conf",
++      "1": "thermal-in-huanji.conf",
++      "5": "thermal-in-phone.conf",
++      "6": "thermal-in-nolimits.conf",
++      "7": "thermal-in-class0.conf",
++      "9": "thermal-in-arvr.conf",
++      "10": "thermal-in-navigation.conf",
++      "11": "thermal-in-video.conf",
++      "14": "thermal-in-videochat.conf",
++      "15": "thermal-in-camera.conf",
++      "16": "thermal-in-4k.conf",
++      "17": "thermal-in-4k.conf",
++      "18": "thermal-in-tgame.conf",
++      "19": "thermal-in-mgame.conf",
++      "20": "thermal-in-yuanshen.conf",
++      "25": "thermal-in-xingtie.conf",
++      "26": "thermal-in-highfps.conf",
++      "50": "thermal-in-per-normal.conf",
++      "57": "thermal-in-per-class0.conf",
++      "61": "thermal-in-per-video.conf",
++      "76": "thermal-in-highfps.conf",
++      "500": "thermal-in-hp-normal.conf",
++      "501": "thermal-in-hp-mgame.conf",
++      "700": "thermal-in-cgame.conf",
++      "701": "thermal-in-cclassvideo.conf",
++      "703": "thermal-in-recharge.conf",
++      "900": "thermal-in-demo-normal.conf",
++      "901": "thermal-in-demo-huanji.conf",
++      "905": "thermal-in-demo-phone.conf",
++      "906": "thermal-in-demo-nolimits.conf",
++      "907": "thermal-in-demo-class0.conf",
++      "909": "thermal-in-demo-arvr.conf",
++      "910": "thermal-in-demo-navigation.conf",
++      "911": "thermal-in-demo-video.conf",
++      "914": "thermal-in-demo-videochat.conf",
++      "915": "thermal-in-demo-camera.conf",
++      "916": "thermal-in-demo-4k.conf",
++      "918": "thermal-in-demo-tgame.conf",
++      "919": "thermal-in-demo-mgame.conf",
++      "926": "thermal-in-demo-highfps.conf",
++      "950": "thermal-in-demo-per-normal.conf",
++      "957": "thermal-in-demo-per-class0.conf",
++      "961": "thermal-in-demo-per-video.conf",
++      "1400": "thermal-in-demo-hp-normal.conf",
++      "1401": "thermal-in-demo-hp-mgame.conf"
++    },
++    "default": {
++      "0": "thermal-normal.conf",
++      "1": "thermal-huanji.conf",
++      "5": "thermal-phone.conf",
++      "6": "thermal-nolimits.conf",
++      "7": "thermal-class0.conf",
++      "9": "thermal-arvr.conf",
++      "10": "thermal-navigation.conf",
++      "11": "thermal-video.conf",
++      "14": "thermal-videochat.conf",
++      "15": "thermal-camera.conf",
++      "16": "thermal-4k.conf",
++      "17": "thermal-4k.conf",
++      "18": "thermal-tgame.conf",
++      "19": "thermal-mgame.conf",
++      "20": "thermal-yuanshen.conf",
++      "25": "thermal-xingtie.conf",
++      "26": "thermal-highfps.conf",
++      "27": "thermal-charge.conf",
++      "50": "thermal-per-normal.conf",
++      "57": "thermal-per-class0.conf",
++      "61": "thermal-per-video.conf",
++      "76": "thermal-highfps.conf",
++      "500": "thermal-hp-normal.conf",
++      "501": "thermal-hp-mgame.conf",
++      "700": "thermal-cgame.conf",
++      "701": "thermal-cclassvideo.conf",
++      "703": "thermal-recharge.conf"
++    }
++  }
++}
+diff --git a/parts/res/raw/onyx_thermal_scenarios.xml b/parts/res/raw/onyx_thermal_scenarios.xml
+new file mode 100644
+index 0000000..7ae277b
+--- /dev/null
++++ b/parts/res/raw/onyx_thermal_scenarios.xml
+@@ -0,0 +1,155 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- POCO F7 HyperOS OS3.0.303.0 Global, odm/etc/setting.xml. -->
++<setting>
++    <elements>
++        <listener name="SZForegroundGroup" />
++        <listener name="HighFpsTopActivity" />
++        <listener name="Screen" />
++        <listener name="Call" />
++        <listener name="Camera" />
++        <listener name="PowerMode" />
++        <listener name="IEC" />
++        <listener name="SpecialCScenario" />
++        <listener name="Fps" />
++        <listener name="LowTempCharge" />
++        <listener name="SPTM_2" />
++        <listener name="DemoPhoneMishow" />
++        <listener name="ReverseChargeState" />
++    </elements>
++
++    <scenarios>
++        <scenario id="0" defined="0 0 0 0 0 0 0 0 0 0 0 99 0" name="normal" />
++        <scenario id="1" defined="1 0 98 99 0 0 99 0 0 0 99 99 0" name="huanji" />
++        <scenario id="5" defined="0 0 0 98 0 0 99 0 0 0 99 99 0" name="phone" />
++        <scenario id="6" defined="4 0 98 99 0 0 99 0 0 0 99 99 0" name="noLimits" />
++        <scenario id="6" defined="0 0 0 0 0 0 0 99 99 0 98 99 0" name="noLimits" />
++        <scenario id="7" defined="5 0 98 99 0 99 99 0 0 0 99 99 0" name="class0" />
++        <scenario id="7" defined="15 0 98 99 0 99 99 0 0 0 99 99 0" name="class0" />
++        <scenario id="9" defined="9 0 98 99 0 0 99 0 0 0 99 99 0" name="arvr" />
++        <scenario id="10" defined="11 0 98 99 0 0 99 0 0 0 99 99 0" name="navigation" />
++        <scenario id="11" defined="13 0 98 99 0 99 99 0 0 0 99 99 0" name="video" />
++        <scenario id="12" defined="14 0 98 99 0 0 99 0 0 0 99 99 0" name="demo" />
++        <scenario id="14" defined="15 0 0 99 98 0 99 0 0 0 99 99 0" name="videochatOrCamera" />
++        <scenario id="15" defined="7 0 98 99 0 0 99 0 0 0 99 99 0" name="camera" />
++        <scenario id="15" defined="0 1 98 99 98 0 99 0 0 0 99 99 0" name="camera" />
++        <scenario id="16" defined="0 0 98 99 1 0 99 0 0 0 99 99 0" name="4K" />
++        <scenario id="17" defined="0 0 98 99 2 0 99 0 0 0 99 99 0" name="8K" />
++        <scenario id="18" defined="3 0 98 99 0 99 99 0 0 0 99 99 0" name="game" />
++        <scenario id="18" defined="6 0 98 99 0 99 99 0 0 0 99 99 0" name="pubg" />
++        <scenario id="18" defined="10 0 98 99 0 99 99 0 0 0 99 99 0" name="game2" />
++        <scenario id="18" defined="16 0 98 99 0 99 99 0 0 0 99 99 0" name="optiGame" />
++        <scenario id="19" defined="12 0 98 99 0 99 99 0 0 0 99 99 0" name="yuanshen" />
++        <scenario id="25" defined="18 0 98 99 0 99 99 0 0 0 99 99 0" name="xingtie" />
++        <scenario id="26" defined="13 2 98 99 0 99 99 0 1 0 99 99 0" name="highfps" />
++        <scenario id="27" defined="0 0 99 99 0 99 99 0 0 1 0 99 0" name="LowTempCharge" />
++        <!-- performance -->
++        <scenario id="50" defined="0 0 0 0 0 98 0 0 0 0 0 99 0" name="per-normal" />
++        <scenario id="51" defined="1 0 98 99 0 98 99 0 0 0 99 99 0" name="per-huanji" />
++        <scenario id="55" defined="0 0 0 98 0 98 99 0 0 0 99 99 0" name="per-phone" />
++        <scenario id="56" defined="4 0 98 99 0 98 99 0 0 0 99 99 0" name="per-noLimits" />
++        <scenario id="56" defined="0 0 0 0 0 0 98 99 99 0 98 99 0" name="per-noLimits" />
++        <scenario id="57" defined="5 0 98 99 0 98 99 0 0 0 99 99 0" name="per-class0" />
++        <scenario id="57" defined="15 0 98 99 0 98 99 0 0 0 99 99 0" name="per-class0" />
++        <scenario id="59" defined="9 0 98 99 0 98 99 0 0 0 99 99 0" name="per-arvr" />
++        <scenario id="60" defined="11 0 98 99 0 98 99 0 0 0 99 99 0" name="per-navigation" />
++        <scenario id="61" defined="13 0 98 99 0 98 99 0 0 0 99 99 0" name="per-video" />
++        <scenario id="62" defined="14 0 98 99 0 98 99 0 0 0 99 99 0" name="per-demo" />
++        <scenario id="64" defined="15 0 0 99 98 98 99 0 0 0 99 99 0" name="per-videochatOrCamera" />
++        <scenario id="65" defined="7 0 98 99 0 98 99 0 0 0 99 99 0" name="per-camera" />
++        <scenario id="65" defined="0 1 98 99 98 98 99 0 0 0 99 99 0" name="per-camera" />
++        <scenario id="66" defined="0 0 98 99 1 98 99 0 0 0 99 99 0" name="per-4K" />
++        <scenario id="67" defined="0 0 98 99 2 98 99 0 0 0 99 99 0" name="per-8K" />
++        <scenario id="68" defined="3 0 98 99 0 98 99 0 0 0 99 99 0" name="per-game" />
++        <scenario id="68" defined="6 0 98 99 0 98 99 0 0 0 99 99 0" name="per-pubg" />
++        <scenario id="68" defined="10 0 98 99 0 98 99 0 0 0 99 99 0" name="per-game2" />
++        <scenario id="68" defined="16 0 98 99 0 98 99 0 0 0 99 99 0" name="per-optiGame" />
++        <scenario id="69" defined="12 0 98 99 0 98 99 0 0 0 99 99 0" name="per-yuanshen" />
++        <scenario id="75" defined="18 0 98 99 0 98 99 0 0 0 99 99 0" name="per-xingtie" />
++        <scenario id="76" defined="13 2 98 99 0 98 99 0 1 0 99 99 0" name="highfps" />
++        <scenario id="77" defined="0 0 99 99 0 98 99 0 0 1 0 99 0" name="LowTempCharge" />
++        <scenario id="900" defined="0 0 0 0 0 0 0 0 0 0 0 98 0" name="normal-demo" />
++        <scenario id="901" defined="1 0 98 99 0 0 99 0 0 0 99 98 0" name="huanji-demo" />
++        <scenario id="905" defined="0 0 0 98 0 0 99 0 0 0 99 98 0" name="phone-demo" />
++        <scenario id="906" defined="0 0 0 0 0 0 0 0 99 99 0 98 98 0" name="noLimits-demo" />
++        <scenario id="907" defined="5 0 98 99 0 99 99 0 0 0 99 98 0" name="class0-demo" />
++        <scenario id="907" defined="15 0 98 99 0 99 99 0 0 0 99 98 0" name="class0-demo" />
++        <scenario id="909" defined="9 0 98 99 0 0 99 0 0 0 99 98 0" name="arvr-demo" />
++        <scenario id="910" defined="11 0 98 99 0 0 99 0 0 0 99 98 0" name="navigation-demo" />
++        <scenario id="911" defined="13 0 98 99 0 99 99 0 0 0 99 98 0" name="video-demo" />
++        <scenario id="914" defined="15 0 0 99 98 0 99 0 0 0 99 98 0" name="videochatOrCamera-demo" />
++        <scenario id="915" defined="7 0 98 99 0 0 99 0 0 0 99 98 0" name="camera-demo" />
++        <scenario id="915" defined="0 1 98 99 98 0 99 0 0 0 99 98 0" name="camera-demo" />
++        <scenario id="916" defined="0 0 98 99 1 0 99 0 0 0 99 98 0" name="4K-demo" />
++        <scenario id="917" defined="0 0 98 99 2 0 99 0 0 0 99 98 0" name="8K-demo" />
++        <scenario id="919" defined="3 0 98 99 0 99 99 0 0 0 99 98 0" name="game-demo" />
++        <scenario id="919" defined="6 0 98 99 0 99 99 0 0 0 99 98 0" name="pubg-demo" />
++        <scenario id="919" defined="10 0 98 99 0 99 99 0 0 0 99 98 0" name="game2-demo" />
++        <scenario id="919" defined="16 0 98 99 0 99 99 0 0 0 99 98 0" name="optiGame-demo" />
++        <scenario id="919" defined="12 0 98 99 0 99 99 0 0 0 99 98 0" name="yuanshen-demo" />
++        <scenario id="926" defined="13 2 98 99 0 99 99 0 1 0 99 98 0" name="highfps-demo" />
++        <scenario id="927" defined="0 0 99 99 0 99 99 0 0 1 0 98 0" name="charge-demo" />
++
++        <scenario id="950" defined="0 0 0 0 0 98 0 0 0 0 0 98 0" name="per-normal-demo" />
++        <scenario id="951" defined="1 0 98 99 0 98 99 0 0 0 99 98 0" name="per-huanji-demo" />
++        <scenario id="955" defined="0 0 0 98 0 98 99 0 0 0 99 98 0" name="per-phone-demo" />
++        <scenario id="956" defined="4 0 98 99 0 98 99 0 0 0 99 98 0" name="per-noLimits-demo" />
++        <scenario id="957" defined="5 0 98 99 0 98 99 0 0 0 99 98 0" name="per-class0-demo" />
++        <scenario id="957" defined="15 0 98 99 0 98 99 0 0 0 99 98 0" name="per-class0-demo" />
++        <scenario id="960" defined="11 0 98 99 0 98 99 0 0 0 99 98 0" name="per-navigation-demo" />
++        <scenario id="961" defined="13 0 98 99 0 98 99 0 0 0 99 98 0" name="per-video-demo" />
++        <scenario id="962" defined="14 0 98 99 0 98 99 0 0 0 99 98 0" name="per-demo-demo" />
++        <scenario id="964" defined="15 0 0 99 98 98 99 0 0 0 99 98 0" name="per-videochatOrCamera-demo" />
++        <scenario id="965" defined="7 0 98 99 0 98 99 0 0 0 99 98 0" name="per-camera-demo" />
++        <scenario id="965" defined="0 1 98 99 98 98 99 0 0 0 99 98 0" name="per-camera-demo" />
++        <scenario id="966" defined="0 0 98 99 1 98 99 0 0 0 99 98 0" name="per-4K-demo" />
++        <scenario id="967" defined="0 0 98 99 2 98 99 0 0 0 99 98 0" name="per-8K-demo" />
++        <scenario id="969" defined="3 0 98 99 0 98 99 0 0 0 99 98 0" name="per-game-demo" />
++        <scenario id="969" defined="6 0 98 99 0 98 99 0 0 0 99 98 0" name="per-pubg-demo" />
++        <scenario id="969" defined="10 0 98 99 0 98 99 0 0 0 99 98 0" name="per-game2-demo" />
++        <scenario id="969" defined="16 0 98 99 0 98 99 0 0 0 99 98 0" name="per-optiGame-demo" />
++        <scenario id="969" defined="12 0 98 99 0 98 99 0 0 0 99 98 0" name="per-yuanshen-demo" />
++        <scenario id="976" defined="13 2 98 99 0 98 99 0 1 0 99 98 0" name="per-highfps-demo" />
++
++        <!-- IEC test -->
++        <scenario id="500" defined="0 0 0 0 0 0 98 0 0 0 99 99 0" name="hp-normal" />
++        <scenario id="501" defined="3 0 98 99 0 0 98 0 0 0 99 99 0" name="hp-game" />
++        <scenario id="501" defined="6 0 98 99 0 0 98 0 0 0 99 99 0" name="hp-game" />
++        <scenario id="501" defined="10 0 98 99 0 0 98 0 0 0 99 99 0" name="hp-game" />
++        <scenario id="501" defined="16 0 98 99 0 0 98 0 0 0 99 99 0" name="hp-game" />
++        <scenario id="501" defined="12 0 98 99 0 0 98 0 0 0 99 99 0" name="hp-game" />
++        <scenario id="1300" defined="0 0 0 0 0 0 98 0 0 0 99 98 0" name="hp-normal-demo" />
++        <scenario id="1301" defined="3 0 98 99 0 0 98 0 0 0 99 98 0" name="hp-game-demo" />
++        <scenario id="1301" defined="6 0 98 99 0 0 98 0 0 0 99 98 0" name="hp-game-demo" />
++        <scenario id="1301" defined="10 0 98 99 0 0 98 0 0 0 99 98 0" name="hp-game-demo" />
++        <scenario id="1301" defined="16 0 98 99 0 0 98 0 0 0 99 98 0" name="hp-game-demo" />
++        <scenario id="1301" defined="12 0 98 99 0 0 98 0 0 0 99 98 0" name="hp-game-demo" />
++        <!-- multi-scenario -->
++        <scenario id="700" defined="0 0 98 99 0 0 99 2 0 0 99 99 0" name="cgame" />
++        <scenario id="700" defined="3 0 98 98 0 0 99 0 0 0 99 99 0" name="game+call" />
++        <scenario id="700" defined="6 0 98 98 0 0 99 0 0 0 99 99 0" name="pubg+call" />
++        <scenario id="700" defined="10 0 98 98 0 0 99 0 0 0 99 99 0" name="game2+call" />
++        <scenario id="700" defined="16 0 98 98 0 0 99 0 0 0 99 99 0" name="optiGame+call" />
++        <scenario id="700" defined="12 0 98 98 0 0 99 0 0 0 99 99 0" name="yuanshen+call" />
++        <scenario id="700" defined="18 0 98 98 0 0 99 0 0 0 99 99 0" name="xingtie+call" />
++        <scenario id="701" defined="5 0 98 99 0 0 99 1 0 0 99 99 0" name="cclassvideo" />
++
++        <!-- pogopin-->
++        <scenario id="703" defined="0 0 0 99 0 0 0 0 0 0 99 99 98" name=" ReverseChargeState" />
++    </scenarios>
++
++    <processors>
++        <processor name="Switch">
++            <group name="need_map" content="14 18 19 25 51 55 56 59 60 62 64 65 66 67 68 69 75 77" />
++            <group name="game" content="18 68" />
++            <group name="yuanshen" content="19 69" />
++            <group name="performance_boost_game" content="25 75" />
++            <group name="camera" content="14 64" />
++            <group name="unperfromance" content="51 55 56 59 60 62 65 66 67 77" />
++        </processor>
++        <processor name="CGame">
++            <group name="tgame" content="18 19 68 69 25 75" />
++            <group name="wechatGame" content="700"/>
++            <group name="callGame" content="702"/>
++        </processor>
++    </processors>
++</setting>
+diff --git a/parts/res/values/strings.xml b/parts/res/values/strings.xml
+index d8ff3dd..ebbbe13 100644
+--- a/parts/res/values/strings.xml
++++ b/parts/res/values/strings.xml
+@@ -6,4 +6,49 @@
+ <resources>
+     <!-- App Name -->
+     <string name="app_name">Xiaomi Parts</string>
++
++    <string name="thermal_profiles_title">Thermal profiles</string>
++    <string name="thermal_profiles_summary">Choose how apps balance temperature and performance</string>
++    <string name="thermal_profiles_enable">Use thermal profiles</string>
++    <string name="thermal_profiles_active">Active profile</string>
++    <string name="thermal_profiles_per_app">Per-app profiles</string>
++    <string name="thermal_profiles_search">Search apps</string>
++    <string name="thermal_profiles_search_empty">No matching apps</string>
++    <string name="thermal_profiles_reset">Reset app profiles</string>
++    <string name="thermal_profiles_reset_message">Use Auto for all apps?</string>
++    <string name="thermal_profiles_reset_button">Reset</string>
++    <string name="thermal_profiles_unavailable">Unavailable</string>
++    <string name="thermal_profiles_save_error">Could not save thermal profile</string>
++    <string name="thermal_profile_status">%1$s · %2$s</string>
++    <string name="thermal_profile_number">Profile %1$d</string>
++    <string name="thermal_profile_auto">Auto</string>
++    <string name="thermal_profile_balanced">Balanced</string>
++    <string name="thermal_profile_gaming">Gaming</string>
++    <string name="thermal_profile_gaming_performance">Gaming performance</string>
++    <string name="thermal_profile_gaming_in_call">Gaming during a call</string>
++    <string name="thermal_profile_browser">Browser</string>
++    <string name="thermal_profile_camera">Camera</string>
++    <string name="thermal_profile_phone">Phone call</string>
++    <string name="thermal_profile_navigation">Navigation</string>
++    <string name="thermal_profile_video">Video</string>
++    <string name="thermal_profile_video_call">Video call</string>
++    <string name="thermal_profile_dolby_vision">Dolby Vision</string>
++    <string name="thermal_profile_4k">4K video</string>
++    <string name="thermal_profile_high_fps">High frame rate video</string>
++    <string name="thermal_profile_evaluation">Benchmark</string>
++    <string name="thermal_profile_youtube">YouTube</string>
++    <string name="thermal_profile_arvr">AR and VR</string>
++    <string name="thermal_profile_yuanshen">Genshin Impact</string>
++    <string name="thermal_profile_xingtie">Honkai: Star Rail</string>
++    <string name="thermal_profile_system_performance">Performance</string>
++    <string name="thermal_profile_browser_performance">Browser performance</string>
++    <string name="thermal_profile_video_performance">Video performance</string>
++    <string name="thermal_reason_automatic">Automatic</string>
++    <string name="thermal_reason_screen_locked">Screen off or locked</string>
++    <string name="thermal_reason_phone_call">Active call</string>
++    <string name="thermal_reason_camera">Camera in use</string>
++    <string name="thermal_reason_per_app">App preference</string>
++    <string name="thermal_reason_game_mode">Game mode</string>
++    <string name="thermal_reason_battery_saver">Battery Saver</string>
++    <string name="thermal_reason_disabled">Thermal profiles disabled</string>
+ </resources>
+diff --git a/parts/src/com/xiaomi/settings/BootCompletedReceiver.kt b/parts/src/com/xiaomi/settings/BootCompletedReceiver.kt
+index 25f23c0..47abc54 100644
+--- a/parts/src/com/xiaomi/settings/BootCompletedReceiver.kt
++++ b/parts/src/com/xiaomi/settings/BootCompletedReceiver.kt
+@@ -9,11 +9,13 @@ import android.content.BroadcastReceiver
+ import android.content.Context
+ import android.content.Intent
+ import android.os.IBinder;
++import android.os.UserHandle
+ import android.hardware.display.DisplayManager;
+ import android.util.Log
+ import android.view.Display;
+ import android.view.Display.HdrCapabilities;
+ import com.xiaomi.settings.display.ColorService
++import com.xiaomi.settings.thermal.ThermalProfileService
+ 
+ class BootCompletedReceiver : BroadcastReceiver() {
+ 
+@@ -38,11 +40,19 @@ class BootCompletedReceiver : BroadcastReceiver() {
+     }
+ 
+     private fun onBootCompleted(context: Context) {
++        startThermalProfiles(context)
+     }
+ 
+     private fun onLockedBootCompleted(context: Context) {
+         // Display
+         ColorService.startService(context)
++        startThermalProfiles(context)
++    }
++
++    private fun startThermalProfiles(context: Context) {
++        if (UserHandle.myUserId() == UserHandle.USER_SYSTEM) {
++            context.startService(Intent(context, ThermalProfileService::class.java))
++        }
+     }
+ 
+     companion object {
+diff --git a/parts/src/com/xiaomi/settings/thermal/ThermalConfig.kt b/parts/src/com/xiaomi/settings/thermal/ThermalConfig.kt
+new file mode 100644
+index 0000000..a4fc7b1
+--- /dev/null
++++ b/parts/src/com/xiaomi/settings/thermal/ThermalConfig.kt
+@@ -0,0 +1,94 @@
++/*
++ * SPDX-FileCopyrightText: The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.xiaomi.settings.thermal
++
++import android.content.Context
++import android.os.SystemProperties
++import android.util.Xml
++import com.xiaomi.settings.R
++import java.io.File
++import org.json.JSONObject
++import org.xmlpull.v1.XmlPullParser
++
++internal class ThermalConfig private constructor(
++    val policy: ThermalPolicy,
++    val appGroups: Map<String, AppGroup>,
++) {
++    companion object {
++        fun load(context: Context, profiles: RegionalThermalProfiles): ThermalConfig {
++            val resources = context.resources
++            val elements = mutableListOf<String>()
++            val scenarios = mutableListOf<ThermalScenario>()
++            val switchGroups = mutableMapOf<String, Set<Int>>()
++            resources.openRawResource(R.raw.onyx_thermal_scenarios).use { stream ->
++                val parser = Xml.newPullParser()
++                parser.setInput(stream, "UTF-8")
++                var processor: String? = null
++                while (parser.eventType != XmlPullParser.END_DOCUMENT) {
++                    when (parser.eventType) {
++                        XmlPullParser.START_TAG -> when (parser.name) {
++                            "listener" -> elements += parser.attribute("name")
++                            "scenario" -> scenarios += ThermalScenario(
++                                parser.attribute("id").toInt(),
++                                parseNumbers(parser.attribute("defined")),
++                            )
++                            "processor" -> processor = parser.attribute("name")
++                            "group" -> if (processor == "Switch") {
++                                switchGroups[parser.attribute("name")] =
++                                    parseNumbers(parser.attribute("content")).toSet()
++                            }
++                        }
++                        XmlPullParser.END_TAG -> if (parser.name == "processor") processor = null
++                    }
++                    parser.next()
++                }
++            }
++            val groups = resources.openRawResource(R.raw.onyx_thermal_app_groups)
++                .bufferedReader().use { JSONObject(it.readText()) }
++                .getJSONObject(if (profiles.international) "international" else "china")
++            val appGroups = buildMap {
++                for (group in AppGroup.entries) {
++                    groups.optString(group.stockName).split(',')
++                        .map(String::trim).filter(String::isNotEmpty).forEach { put(it, group) }
++                }
++            }
++            return ThermalConfig(
++                ThermalPolicy(elements, scenarios, switchGroups, profiles.ids),
++                appGroups,
++            )
++        }
++
++        private fun XmlPullParser.attribute(name: String): String =
++            requireNotNull(getAttributeValue(null, name))
++
++        private fun parseNumbers(value: String): List<Int> =
++            value.trim().split(Regex("\\s+")).map(String::toInt)
++    }
++}
++
++internal data class RegionalThermalProfiles(val ids: Set<Int>, val international: Boolean) {
++    companion object {
++        private val odm = File("/odm/etc")
++        private val vendor = File("/vendor/etc")
++
++        fun load(context: Context): RegionalThermalProfiles {
++            // The firmware copies contain encoded maps. This catalog holds their decoded
++            // entries for the tables shipped with Onyx.
++            val catalog = context.resources.openRawResource(R.raw.onyx_thermal_profile_maps)
++                .bufferedReader().use { JSONObject(it.readText()) }
++            val hardware = SystemProperties.get("ro.boot.hwversion")
++            val region = catalog.getJSONObject("regions").optString(hardware, "default")
++            val map = catalog.getJSONObject("maps").getJSONObject(region)
++            val profiles = map.keys().asSequence().mapNotNull { key ->
++                val config = map.getString(key)
++                key.toInt().takeIf { File(odm, config).isFile || File(vendor, config).isFile }
++            }.toSet()
++            val international = region != "default" ||
++                !SystemProperties.get("ro.boot.hwc").equals("CN", ignoreCase = true)
++            return RegionalThermalProfiles(profiles + ThermalPolicy.BALANCED, international)
++        }
++    }
++}
+diff --git a/parts/src/com/xiaomi/settings/thermal/ThermalPolicy.kt b/parts/src/com/xiaomi/settings/thermal/ThermalPolicy.kt
+new file mode 100644
+index 0000000..32aae47
+--- /dev/null
++++ b/parts/src/com/xiaomi/settings/thermal/ThermalPolicy.kt
+@@ -0,0 +1,157 @@
++/*
++ * SPDX-FileCopyrightText: The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.xiaomi.settings.thermal
++
++internal enum class AppGroup(val stockName: String, val value: Int, val isGame: Boolean = false) {
++    // Keep stock insertion order for packages that are listed in multiple groups.
++    GAME("game", 3, true),
++    PUBG("pubg", 6, true),
++    GAME2("game2", 10, true),
++    YUANSHEN("yuanshen", 12, true),
++    CAMERA("camera", 7),
++    EVALUATION("evaluation", 4),
++    BROWSER("class0", 5),
++    ARVR("arvr", 9),
++    NAVIGATION("navigation", 11),
++    VIDEO("video", 13),
++    TRANSFER("huanji", 1),
++    DEMO("demo", 14),
++    OPTIMIZED_GAME("optiGame", 16, true),
++    VIDEO_CALL("videochatOrCamera", 15),
++    XINGTIE("xingtie", 18, true),
++    OTHER("", 97),
++}
++
++internal enum class GameMode {
++    UNSUPPORTED, STANDARD, PERFORMANCE, BATTERY,
++}
++
++internal enum class ProfileReason {
++    AUTOMATIC, SCREEN_LOCKED, PHONE_CALL, CAMERA, PER_APP, GAME_MODE, BATTERY_SAVER, DISABLED,
++}
++
++internal data class ProfileSelection(val profile: Int, val reason: ProfileReason)
++
++internal data class ThermalState(
++    val group: AppGroup,
++    val unlocked: Boolean,
++    val inCall: Boolean,
++    val cameraOpen: Boolean,
++    val gameMode: GameMode,
++    val batterySaver: Boolean,
++    val override: Int?,
++    val enabled: Boolean,
++)
++
++internal data class ThermalScenario(val id: Int, val inputs: List<Int>) {
++    fun matches(values: List<Int>): Boolean =
++        inputs.indices.all { inputs[it] == 0 || inputs[it] == values[it] }
++}
++
++internal class ThermalPolicy(
++    private val elements: List<String>,
++    scenarios: List<ThermalScenario>,
++    private val switchGroups: Map<String, Set<Int>>,
++    private val availableProfiles: Set<Int>,
++) {
++    // A zero in the stock table matches any input. Among matching rows, the highest ID wins.
++    private val prioritizedScenarios = scenarios
++        .filter { it.inputs.size == elements.size }
++        .sortedByDescending { it.id }
++
++    init {
++        require(elements.size == elements.distinct().size)
++        require(prioritizedScenarios.isNotEmpty())
++        require(BALANCED in availableProfiles)
++    }
++
++    fun select(state: ThermalState): ProfileSelection {
++        if (!state.enabled) return selection(BALANCED, ProfileReason.DISABLED)
++        if (state.inCall) return stockSelection(state, ProfileReason.PHONE_CALL)
++        if (!state.unlocked) return stockSelection(state, ProfileReason.SCREEN_LOCKED)
++        if (state.cameraOpen) return stockSelection(state, ProfileReason.CAMERA)
++        state.override?.takeIf(availableProfiles::contains)?.let {
++            return selection(it, ProfileReason.PER_APP)
++        }
++        if (state.group.isGame && state.batterySaver) {
++            return selection(BALANCED, ProfileReason.BATTERY_SAVER)
++        }
++        if (!state.group.isGame || state.gameMode == GameMode.UNSUPPORTED) {
++            return stockSelection(state, ProfileReason.AUTOMATIC)
++        }
++        return if (state.gameMode == GameMode.BATTERY) {
++            selection(BALANCED, ProfileReason.GAME_MODE)
++        } else {
++            stockSelection(state, ProfileReason.GAME_MODE)
++        }
++    }
++
++    private fun stockSelection(state: ThermalState, reason: ProfileReason): ProfileSelection {
++        val foreground = state.unlocked
++        val camera = foreground && !state.inCall && state.cameraOpen
++        val group = when {
++            !foreground -> AppGroup.OTHER
++            camera && state.group != AppGroup.VIDEO_CALL -> AppGroup.CAMERA
++            else -> state.group
++        }
++        val performance = foreground && !state.inCall && !camera && group.isGame &&
++            state.gameMode == GameMode.PERFORMANCE && !state.batterySaver
++        val values = elements.map { element ->
++            when (element) {
++                "SZForegroundGroup" -> group.value
++                "HighFpsTopActivity" -> if (camera && group == AppGroup.CAMERA) 1 else AppGroup.OTHER.value
++                "Screen" -> if (state.unlocked) ACTIVE else INACTIVE
++                "Call" -> if (state.inCall) ACTIVE else INACTIVE
++                "Camera" -> if (camera) ACTIVE else INACTIVE
++                "PowerMode" -> if (performance) ACTIVE else INACTIVE
++                // These fields have dedicated Xiaomi signals. Use their inactive values.
++                "LowTempCharge", "ReverseChargeState" -> 0
++                else -> INACTIVE
++            }
++        }
++        val profile = prioritizedScenarios.firstNotNullOfOrNull { scenario ->
++            if (!scenario.matches(values)) return@firstNotNullOfOrNull null
++            mapScenario(scenario.id, performance).takeIf(availableProfiles::contains)
++        }
++        return ProfileSelection(profile ?: BALANCED, reason)
++    }
++
++    private fun mapScenario(scenario: Int, performance: Boolean): Int {
++        val base = scenario / 100 * 100
++        val id = scenario % 100
++        if (id !in switchGroups["need_map"].orEmpty()) return scenario
++        val profile = when {
++            id in switchGroups["game"].orEmpty() -> if (performance) PERFORMANCE_GAME else BALANCED_GAME
++            id in switchGroups["yuanshen"].orEmpty() -> if (performance) YUANSHEN else BALANCED_GAME
++            id in switchGroups["performance_boost_game"].orEmpty() ->
++                if (performance) XINGTIE else BALANCED_GAME
++            id in switchGroups["camera"].orEmpty() -> if (base + VIDEO_CALL in availableProfiles) {
++                VIDEO_CALL
++            } else {
++                CAMERA
++            }
++            id in switchGroups["unperfromance"].orEmpty() -> id - PERFORMANCE_OFFSET
++            else -> id
++        }
++        return base + profile
++    }
++
++    private fun selection(profile: Int, reason: ProfileReason): ProfileSelection =
++        ProfileSelection(if (profile in availableProfiles) profile else BALANCED, reason)
++
++    companion object {
++        const val BALANCED = 0
++        const val BALANCED_GAME = 19
++        const val PERFORMANCE_GAME = 18
++        private const val VIDEO_CALL = 14
++        private const val CAMERA = 15
++        private const val YUANSHEN = 20
++        private const val XINGTIE = 25
++        private const val PERFORMANCE_OFFSET = 50
++        private const val ACTIVE = 98
++        private const val INACTIVE = 99
++    }
++}
+diff --git a/parts/src/com/xiaomi/settings/thermal/ThermalProfileService.kt b/parts/src/com/xiaomi/settings/thermal/ThermalProfileService.kt
+new file mode 100644
+index 0000000..ece8c4b
+--- /dev/null
++++ b/parts/src/com/xiaomi/settings/thermal/ThermalProfileService.kt
+@@ -0,0 +1,341 @@
++/*
++ * SPDX-FileCopyrightText: The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.xiaomi.settings.thermal
++
++import android.app.ActivityManager
++import android.app.ActivityTaskManager
++import android.app.GameManager
++import android.app.IGameManagerService
++import android.app.IGameModeListener
++import android.app.KeyguardManager
++import android.app.Service
++import android.app.TaskStackListener
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
++import android.content.pm.ApplicationInfo
++import android.content.pm.PackageManager
++import android.database.ContentObserver
++import android.hardware.camera2.CameraManager
++import android.media.AudioManager
++import android.os.Handler
++import android.os.HandlerThread
++import android.os.IBinder
++import android.os.PowerManager
++import android.os.RemoteException
++import android.os.ServiceManager
++import android.os.UserHandle
++import android.provider.Settings
++import android.telecom.TelecomManager
++import android.telephony.TelephonyManager
++import android.util.Log
++import com.android.settingslib.applications.AppUtils
++import java.io.File
++import java.io.FileDescriptor
++import java.io.IOException
++import java.io.PrintWriter
++import java.util.concurrent.Executor
++
++class ThermalProfileService : Service() {
++    private data class ForegroundApp(val packageName: String, val userId: Int)
++
++    private lateinit var worker: HandlerThread
++    private lateinit var handler: Handler
++    private lateinit var config: ThermalConfig
++    private val sconfig = File("/sys/devices/virtual/thermal/thermal_message/sconfig")
++    private lateinit var power: PowerManager
++    private lateinit var keyguard: KeyguardManager
++    private lateinit var telecom: TelecomManager
++    private val cameras by lazy { getSystemService(CameraManager::class.java) }
++    private val audio by lazy { getSystemService(AudioManager::class.java) }
++    private val games by lazy {
++        IGameManagerService.Stub.asInterface(ServiceManager.getService(Context.GAME_SERVICE))
++    }
++
++    private var foreground: ForegroundApp? = null
++    private var writtenProfile: Int? = null
++    private var pendingProfile: Int? = null
++    private var writeFailures = 0
++    private var monitoring = false
++    @Volatile private var publishedStatus: String? = null
++    @Volatile private var stopping = false
++
++    // The camera callback and all thermal decisions run on the worker.
++    private val cameraOwners = mutableMapOf<String, String>()
++    private val taskUpdate = Runnable { updateProfile() }
++    private val stateUpdate = Runnable { updateProfile(force = true) }
++
++    private val taskListener = object : TaskStackListener() {
++        override fun onTaskStackChanged() {
++            handler.removeCallbacks(taskUpdate)
++            handler.post(taskUpdate)
++        }
++    }
++    private val gameListener = object : IGameModeListener.Stub() {
++        override fun onGameModeChanged(pkg: String, previousMode: Int, mode: Int, userId: Int) {
++            handler.post {
++                if (foreground?.let { it.packageName == pkg && it.userId == userId } == true) {
++                    updateProfile(force = true)
++                }
++            }
++        }
++    }
++    private val cameraListener = object : CameraManager.AvailabilityCallback() {
++        override fun onCameraOpened(cameraId: String, packageId: String) {
++            cameraOwners[cameraId] = packageId
++            updateProfile(force = true)
++        }
++
++        override fun onCameraClosed(cameraId: String) {
++            if (cameraOwners.remove(cameraId) != null) updateProfile(force = true)
++        }
++    }
++    private val keyguardListener = KeyguardManager.KeyguardLockedStateListener {
++        updateProfile(force = true)
++    }
++    private val audioModeListener = AudioManager.OnModeChangedListener {
++        if (cameraOwners.isNotEmpty()) updateProfile(force = true)
++    }
++    private val stateReceiver = object : BroadcastReceiver() {
++        override fun onReceive(context: Context, intent: Intent) {
++            updateProfile(force = true)
++        }
++    }
++
++    override fun onCreate() {
++        super.onCreate()
++        worker = HandlerThread(TAG).apply { start() }
++        handler = Handler(worker.looper)
++        handler.post(::startMonitoring)
++    }
++
++    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
++        handler.post {
++            if (::config.isInitialized) {
++                if (runCatching { sconfig.readText().trim().toIntOrNull() }.getOrNull() != writtenProfile) {
++                    writtenProfile = null
++                }
++            }
++            updateProfile(force = true)
++        }
++        return START_STICKY
++    }
++
++    override fun onBind(intent: Intent?): IBinder? = null
++
++    private val settingsObserver by lazy {
++        object : ContentObserver(handler) {
++            override fun onChange(selfChange: Boolean) = updateProfile(force = true)
++        }
++    }
++
++    private fun startMonitoring() {
++        if (stopping) return
++        val powerManager = getSystemService(PowerManager::class.java)
++        val keyguardManager = getSystemService(KeyguardManager::class.java)
++        val telecomManager = getSystemService(TelecomManager::class.java)
++        if (powerManager == null || keyguardManager == null || telecomManager == null) {
++            Log.e(TAG, "Required power, keyguard, or telecom service is unavailable")
++            publish(UNAVAILABLE)
++            stopSelf()
++            return
++        }
++        power = powerManager
++        keyguard = keyguardManager
++        telecom = telecomManager
++        try {
++            config = ThermalConfig.load(this, RegionalThermalProfiles.load(this))
++        } catch (e: Exception) {
++            Log.e(TAG, "Could not load Onyx thermal scenarios", e)
++            publish(UNAVAILABLE)
++        }
++
++        val executor = Executor { handler.post(it) }
++        val stateFilter = IntentFilter().apply {
++            addAction(Intent.ACTION_SCREEN_ON)
++            addAction(Intent.ACTION_SCREEN_OFF)
++            addAction(Intent.ACTION_USER_PRESENT)
++            addAction(Intent.ACTION_USER_SWITCHED)
++            addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
++            addAction(TelephonyManager.ACTION_PHONE_STATE_CHANGED)
++        }
++        // PHONE_STATE is a protected broadcast sent by the telephony process.
++        registerReceiverAsUser(
++            stateReceiver, UserHandle.ALL, stateFilter, null, handler, Context.RECEIVER_EXPORTED,
++        )
++        contentResolver.registerContentObserver(
++            Settings.Secure.getUriFor(ThermalSettings.ENABLED), false, settingsObserver, UserHandle.USER_ALL,
++        )
++        contentResolver.registerContentObserver(
++            Settings.Secure.getUriFor(ThermalSettings.OVERRIDES), false, settingsObserver, UserHandle.USER_ALL,
++        )
++        contentResolver.registerContentObserver(
++            Settings.System.getUriFor(ThermalSettings.GAME_SPACE_LIST), false, settingsObserver, UserHandle.USER_ALL,
++        )
++        registerListener("foreground task") {
++            ActivityTaskManager.getService().registerTaskStackListener(taskListener)
++        }
++        registerListener("keyguard") { keyguard.addKeyguardLockedStateListener(executor, keyguardListener) }
++        registerListener("camera") { cameras?.registerAvailabilityCallback(executor, cameraListener) }
++        registerListener("audio mode") { audio?.addOnModeChangedListener(executor, audioModeListener) }
++        registerListener("game mode") { games?.addGameModeListener(gameListener) }
++        monitoring = true
++        updateProfile(force = true)
++    }
++
++    private fun registerListener(name: String, register: () -> Unit) {
++        runCatching(register).onFailure { Log.e(TAG, "Could not listen for $name changes", it) }
++    }
++
++    private fun updateProfile(force: Boolean = false) {
++        if (stopping || !monitoring) return
++        val task = try {
++            ActivityTaskManager.getService().focusedRootTaskInfo
++        } catch (e: RemoteException) {
++            Log.w(TAG, "Could not read foreground task", e)
++            null
++        }
++        val activity = task?.topActivityInfo
++        val app = task?.topActivity?.packageName?.let {
++            ForegroundApp(it, task.userId)
++        }
++        if (!force && app == foreground && writtenProfile != null && pendingProfile == writtenProfile) {
++            return
++        }
++        foreground = app
++        val userId = app?.userId ?: ActivityManager.getCurrentUser()
++        val unlocked = power.isInteractive && !keyguard.isKeyguardLocked
++        val inCall = telecom.isInCall
++        val cameraOpen = unlocked && app != null && app.packageName in cameraOwners.values
++        val gameMode = if (unlocked && app != null) readGameMode(app) else GameMode.UNSUPPORTED
++        val batterySaver = power.isPowerSaveMode
++        if (!::config.isInitialized) return
++        val group = if (unlocked && app != null) {
++            classify(app, gameMode, cameraOpen, activity?.applicationInfo)
++        } else {
++            AppGroup.OTHER
++        }
++        val override = app?.let {
++            ThermalSettings.overrides(contentResolver, userId).optInt(it.packageName, -1)
++                .takeIf(ThermalSettings.profileLabels::containsKey)
++        }
++        val decision = config.policy.select(
++            ThermalState(
++                group, unlocked, inCall, cameraOpen, gameMode, batterySaver, override,
++                ThermalSettings.isEnabled(contentResolver, userId),
++            ),
++        )
++        applyProfile(decision)
++    }
++
++    private fun readGameMode(app: ForegroundApp): GameMode = try {
++        when (games?.getGameMode(app.packageName, app.userId)) {
++            GameManager.GAME_MODE_STANDARD -> GameMode.STANDARD
++            GameManager.GAME_MODE_PERFORMANCE -> GameMode.PERFORMANCE
++            GameManager.GAME_MODE_BATTERY -> GameMode.BATTERY
++            else -> GameMode.UNSUPPORTED
++        }
++    } catch (e: RemoteException) {
++        Log.w(TAG, "Could not read game mode", e)
++        GameMode.UNSUPPORTED
++    }
++
++    private fun classify(
++        app: ForegroundApp,
++        gameMode: GameMode,
++        cameraOpen: Boolean,
++        appInfo: ApplicationInfo?,
++    ): AppGroup {
++        val pkg = app.packageName
++        if (cameraOpen && (audio?.mode == AudioManager.MODE_IN_COMMUNICATION ||
++                pkg in videoCallPackages)) {
++            return AppGroup.VIDEO_CALL
++        }
++        val stockGroup = config.appGroups[pkg]
++        if (gameMode != GameMode.UNSUPPORTED && stockGroup?.isGame != true &&
++            stockGroup != AppGroup.EVALUATION) {
++            return AppGroup.GAME
++        }
++        if (stockGroup != null) return stockGroup
++        val info = appInfo ?: try {
++            packageManager.getApplicationInfoAsUser(pkg, 0, app.userId)
++        } catch (_: PackageManager.NameNotFoundException) {
++            return AppGroup.OTHER
++        }
++        return when {
++            info.category == ApplicationInfo.CATEGORY_GAME -> AppGroup.GAME
++            info.category == ApplicationInfo.CATEGORY_MAPS -> AppGroup.NAVIGATION
++            info.category == ApplicationInfo.CATEGORY_VIDEO -> AppGroup.VIDEO
++            AppUtils.isBrowserApp(this, pkg, app.userId) -> AppGroup.BROWSER
++            else -> AppGroup.OTHER
++        }
++    }
++
++    private fun applyProfile(decision: ProfileSelection) {
++        val profile = decision.profile
++        if (pendingProfile != profile) {
++            pendingProfile = profile
++            writeFailures = 0
++        }
++        handler.removeCallbacks(stateUpdate)
++        if (writtenProfile != profile) {
++            try {
++                sconfig.writeText(profile.toString())
++            } catch (e: IOException) {
++                if (++writeFailures == 1) Log.e(TAG, "Could not set thermal profile $profile", e)
++                if (writeFailures < MAX_WRITE_ATTEMPTS) handler.postDelayed(stateUpdate, RETRY_DELAY_MS)
++                publish(UNAVAILABLE)
++                return
++            }
++            writtenProfile = profile
++            writeFailures = 0
++            Log.i(TAG, "Thermal profile $profile (${decision.reason})")
++        }
++        publish("$profile:${decision.reason}")
++    }
++
++    private fun publish(status: String) {
++        if (publishedStatus != status &&
++            Settings.Global.putString(contentResolver, ThermalSettings.ACTIVE_PROFILE, status)) {
++            publishedStatus = status
++        }
++    }
++
++    override fun dump(fd: FileDescriptor, writer: PrintWriter, args: Array<out String>) {
++        writer.println("Thermal profile: ${publishedStatus ?: UNAVAILABLE}")
++    }
++
++    override fun onDestroy() {
++        stopping = true
++        handler.removeCallbacksAndMessages(null)
++        handler.post {
++            if (monitoring) {
++                unregisterReceiver(stateReceiver)
++                contentResolver.unregisterContentObserver(settingsObserver)
++                runCatching { ActivityTaskManager.getService().unregisterTaskStackListener(taskListener) }
++                runCatching { keyguard.removeKeyguardLockedStateListener(keyguardListener) }
++                runCatching { cameras?.unregisterAvailabilityCallback(cameraListener) }
++                runCatching { audio?.removeOnModeChangedListener(audioModeListener) }
++                runCatching { games?.removeGameModeListener(gameListener) }
++            }
++            worker.quitSafely()
++        }
++        super.onDestroy()
++    }
++
++    companion object {
++        private const val TAG = "OnyxThermalProfiles"
++        internal const val UNAVAILABLE = "unavailable"
++        private const val MAX_WRITE_ATTEMPTS = 3
++        private const val RETRY_DELAY_MS = 1_000L
++        private val videoCallPackages = setOf(
++            "com.discord", "com.facebook.orca", "com.google.android.apps.tachyon",
++            "com.microsoft.teams", "com.skype.raider", "com.whatsapp", "com.whatsapp.w4b",
++            "org.telegram.messenger", "us.zoom.videomeetings",
++        )
++    }
++}
+diff --git a/parts/src/com/xiaomi/settings/thermal/ThermalProfilesActivity.kt b/parts/src/com/xiaomi/settings/thermal/ThermalProfilesActivity.kt
+new file mode 100644
+index 0000000..3e478b7
+--- /dev/null
++++ b/parts/src/com/xiaomi/settings/thermal/ThermalProfilesActivity.kt
+@@ -0,0 +1,276 @@
++/*
++ * SPDX-FileCopyrightText: The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.xiaomi.settings.thermal
++
++import android.app.AlertDialog
++import android.content.Intent
++import android.content.pm.PackageManager
++import android.database.ContentObserver
++import android.os.Bundle
++import android.os.Handler
++import android.os.Looper
++import android.os.UserHandle
++import android.provider.Settings
++import android.view.Menu
++import android.view.MenuInflater
++import android.view.MenuItem
++import android.view.View
++import android.widget.SearchView
++import android.widget.Toast
++import androidx.core.view.MenuProvider
++import androidx.preference.ListPreference
++import androidx.preference.Preference
++import androidx.preference.PreferenceCategory
++import androidx.preference.PreferenceFragmentCompat
++import androidx.preference.SwitchPreferenceCompat
++import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
++import com.xiaomi.settings.R
++import java.text.Collator
++
++class ThermalProfilesActivity : CollapsingToolbarBaseActivity() {
++    override fun onCreate(savedInstanceState: Bundle?) {
++        super.onCreate(savedInstanceState)
++        setTitle(R.string.thermal_profiles_title)
++        if (savedInstanceState == null) {
++            supportFragmentManager.beginTransaction()
++                .replace(
++                    com.android.settingslib.collapsingtoolbar.R.id.content_frame,
++                    ThermalProfilesFragment(),
++                )
++                .commit()
++        }
++    }
++
++    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
++    override fun onBackPressed() {
++        if (actionBar?.collapseActionView() != true) super.onBackPressed()
++    }
++}
++
++class ThermalProfilesFragment : PreferenceFragmentCompat() {
++    private lateinit var activeProfile: Preference
++    private lateinit var appProfiles: PreferenceCategory
++    private lateinit var noMatchingApps: Preference
++    private lateinit var reset: Preference
++    private var appsLoaded = false
++    private var searchQuery = ""
++    private val userId = UserHandle.myUserId()
++    private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
++        override fun onChange(selfChange: Boolean) = updateStatus()
++    }
++
++    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
++        val context = requireContext()
++        val resolver = context.contentResolver
++        searchQuery = savedInstanceState?.getString(SEARCH_QUERY).orEmpty()
++        preferenceScreen = preferenceManager.createPreferenceScreen(context)
++        activeProfile = Preference(context).apply {
++            setTitle(R.string.thermal_profiles_active)
++            isSelectable = false
++        }
++        preferenceScreen.addPreference(activeProfile)
++        val enabled = ThermalSettings.isEnabled(resolver, userId)
++        preferenceScreen.addPreference(SwitchPreferenceCompat(context).apply {
++            setTitle(R.string.thermal_profiles_enable)
++            isPersistent = false
++            isChecked = enabled
++            setOnPreferenceChangeListener { _, value ->
++                val checked = value as Boolean
++                ThermalSettings.setEnabled(resolver, checked, userId).also { saved ->
++                    if (saved) appProfiles.isEnabled = checked else showSaveError()
++                }
++            }
++        })
++        reset = Preference(context).apply {
++            setTitle(R.string.thermal_profiles_reset)
++            isEnabled = false
++            setOnPreferenceClickListener {
++                resetOverrides()
++                true
++            }
++        }
++        preferenceScreen.addPreference(reset)
++        appProfiles = PreferenceCategory(context).apply {
++            setTitle(R.string.thermal_profiles_per_app)
++            isEnabled = enabled
++        }
++        preferenceScreen.addPreference(appProfiles)
++        noMatchingApps = Preference(context).apply {
++            setTitle(R.string.thermal_profiles_search_empty)
++            isSelectable = false
++            isVisible = false
++        }
++        preferenceScreen.addPreference(noMatchingApps)
++        loadApps()
++    }
++
++    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
++        super.onViewCreated(view, savedInstanceState)
++        val activity = requireActivity() as ThermalProfilesActivity
++        activity.addMenuProvider(object : MenuProvider {
++            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
++                menuInflater.inflate(R.menu.thermal_profiles, menu)
++                val searchItem = menu.findItem(R.id.thermal_profiles_search)
++                val searchView = searchItem.actionView as SearchView
++                searchView.queryHint = getText(R.string.thermal_profiles_search)
++                searchView.maxWidth = Int.MAX_VALUE
++                searchView.setOnSearchClickListener { activity.appBarLayout?.setExpanded(false) }
++                if (searchQuery.isNotEmpty()) {
++                    searchItem.expandActionView()
++                    searchView.setQuery(searchQuery, false)
++                }
++                searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
++                    override fun onQueryTextChange(newText: String): Boolean {
++                        if (searchQuery != newText) {
++                            searchQuery = newText
++                            filterApps()
++                            scrollToPreference(appProfiles)
++                        }
++                        return true
++                    }
++
++                    override fun onQueryTextSubmit(query: String): Boolean {
++                        searchView.clearFocus()
++                        return true
++                    }
++                })
++            }
++
++            override fun onMenuItemSelected(menuItem: MenuItem): Boolean = false
++        }, viewLifecycleOwner)
++    }
++
++    override fun onSaveInstanceState(outState: Bundle) {
++        super.onSaveInstanceState(outState)
++        outState.putString(SEARCH_QUERY, searchQuery)
++    }
++
++    override fun onStart() {
++        super.onStart()
++        requireContext().contentResolver.registerContentObserver(
++            Settings.Global.getUriFor(ThermalSettings.ACTIVE_PROFILE), false, observer,
++        )
++        updateStatus()
++    }
++
++    override fun onStop() {
++        requireContext().contentResolver.unregisterContentObserver(observer)
++        super.onStop()
++    }
++
++    private fun loadApps() {
++        val context = requireContext().applicationContext
++        val screen = preferenceScreen
++        Thread({
++            val packageManager = context.packageManager
++            val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
++            val collator = Collator.getInstance()
++            val apps = packageManager.queryIntentActivities(
++                launcherIntent, PackageManager.ResolveInfoFlags.of(0),
++            )
++                .distinctBy { it.activityInfo.packageName }
++                .map { it.activityInfo.packageName to it.loadLabel(packageManager).toString() }
++                .sortedWith { a, b -> collator.compare(a.second, b.second) }
++            val available = RegionalThermalProfiles.load(context).ids
++            Handler(Looper.getMainLooper()).post {
++                if (isAdded && preferenceScreen === screen) addAppPreferences(apps, available)
++            }
++        }, "ThermalProfileApps").start()
++    }
++
++    private fun addAppPreferences(apps: List<Pair<String, String>>, available: Set<Int>) {
++        val context = requireContext()
++        val resolver = context.contentResolver
++        val profiles = ThermalSettings.profileLabels.filterKeys(available::contains)
++        val labels = (listOf(context.getText(R.string.thermal_profile_auto)) +
++            profiles.values.map(context::getText)).toTypedArray()
++        val values = (listOf(AUTO) + profiles.keys.map(Int::toString)).toTypedArray()
++        val overrides = ThermalSettings.overrides(resolver, userId)
++        reset.isEnabled = overrides.length() > 0
++        for ((pkg, label) in apps) {
++            val saved = overrides.optInt(pkg, -1)
++            appProfiles.addPreference(ListPreference(context).apply {
++                key = pkg
++                title = label
++                isPersistent = false
++                entries = labels
++                entryValues = values
++                value = if (saved in profiles) saved.toString() else AUTO
++                summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
++                setOnPreferenceChangeListener { _, selection ->
++                    val profile = (selection as String).toIntOrNull()
++                    ThermalSettings.writeOverride(resolver, userId, pkg, profile).also { ok ->
++                        if (ok) {
++                            reset.isEnabled = ThermalSettings.overrides(resolver, userId).length() > 0
++                        } else {
++                            showSaveError()
++                        }
++                    }
++                }
++            })
++        }
++        appsLoaded = true
++        filterApps()
++    }
++
++    private fun filterApps() {
++        val query = searchQuery.trim()
++        var hasMatches = false
++        for (i in 0 until appProfiles.preferenceCount) {
++            val preference = appProfiles.getPreference(i)
++            val matches = query.isEmpty() ||
++                preference.title?.contains(query, ignoreCase = true) == true ||
++                preference.key?.contains(query, ignoreCase = true) == true
++            preference.isVisible = matches
++            hasMatches = hasMatches || matches
++        }
++        noMatchingApps.isVisible = appsLoaded && query.isNotEmpty() && !hasMatches
++    }
++
++    private fun resetOverrides() {
++        AlertDialog.Builder(requireContext())
++            .setMessage(R.string.thermal_profiles_reset_message)
++            .setNegativeButton(android.R.string.cancel, null)
++            .setPositiveButton(R.string.thermal_profiles_reset_button) { _, _ ->
++                val resolver = requireContext().contentResolver
++                if (Settings.Secure.putStringForUser(resolver, ThermalSettings.OVERRIDES, null, userId)) {
++                    for (i in 0 until appProfiles.preferenceCount) {
++                        (appProfiles.getPreference(i) as ListPreference).value = AUTO
++                    }
++                    reset.isEnabled = false
++                } else {
++                    showSaveError()
++                }
++            }
++            .show()
++    }
++
++    private fun updateStatus() {
++        val context = context ?: return
++        val value = Settings.Global.getString(context.contentResolver, ThermalSettings.ACTIVE_PROFILE)
++        val parts = value?.split(':', limit = 2).orEmpty()
++        val profile = parts.firstOrNull()?.toIntOrNull()
++        val reason = ProfileReason.entries.find { it.name == parts.getOrNull(1) }
++        activeProfile.summary = if (profile != null && reason != null) {
++            context.getString(
++                R.string.thermal_profile_status,
++                ThermalSettings.profileLabel(context, profile),
++                ThermalSettings.reasonLabel(context, reason),
++            )
++        } else {
++            context.getString(R.string.thermal_profiles_unavailable)
++        }
++    }
++
++    private fun showSaveError() {
++        Toast.makeText(requireContext(), R.string.thermal_profiles_save_error, Toast.LENGTH_SHORT).show()
++    }
++
++    companion object {
++        private const val AUTO = "auto"
++        private const val SEARCH_QUERY = "search_query"
++    }
++}
+diff --git a/parts/src/com/xiaomi/settings/thermal/ThermalSettings.kt b/parts/src/com/xiaomi/settings/thermal/ThermalSettings.kt
+new file mode 100644
+index 0000000..90dc40d
+--- /dev/null
++++ b/parts/src/com/xiaomi/settings/thermal/ThermalSettings.kt
+@@ -0,0 +1,77 @@
++/*
++ * SPDX-FileCopyrightText: The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.xiaomi.settings.thermal
++
++import android.content.ContentResolver
++import android.content.Context
++import android.provider.Settings
++import com.xiaomi.settings.R
++import org.json.JSONObject
++
++internal object ThermalSettings {
++    const val ENABLED = "onyx_thermal_profiles_enabled"
++    const val OVERRIDES = "onyx_thermal_profile_overrides"
++    const val ACTIVE_PROFILE = "onyx_thermal_active_profile"
++    const val GAME_SPACE_LIST = "gamespace_game_list"
++
++    val profileLabels = linkedMapOf(
++        0 to R.string.thermal_profile_balanced,
++        19 to R.string.thermal_profile_gaming,
++        18 to R.string.thermal_profile_gaming_performance,
++        7 to R.string.thermal_profile_browser,
++        15 to R.string.thermal_profile_camera,
++        5 to R.string.thermal_profile_phone,
++        10 to R.string.thermal_profile_navigation,
++        11 to R.string.thermal_profile_video,
++        14 to R.string.thermal_profile_video_call,
++        4 to R.string.thermal_profile_dolby_vision,
++        16 to R.string.thermal_profile_4k,
++        26 to R.string.thermal_profile_high_fps,
++        6 to R.string.thermal_profile_evaluation,
++        8 to R.string.thermal_profile_youtube,
++        9 to R.string.thermal_profile_arvr,
++        20 to R.string.thermal_profile_yuanshen,
++        25 to R.string.thermal_profile_xingtie,
++        50 to R.string.thermal_profile_system_performance,
++        57 to R.string.thermal_profile_browser_performance,
++        61 to R.string.thermal_profile_video_performance,
++    )
++
++    fun isEnabled(resolver: ContentResolver, userId: Int): Boolean =
++        Settings.Secure.getIntForUser(resolver, ENABLED, 1, userId) != 0
++
++    fun setEnabled(resolver: ContentResolver, enabled: Boolean, userId: Int): Boolean =
++        Settings.Secure.putIntForUser(resolver, ENABLED, if (enabled) 1 else 0, userId)
++
++    fun overrides(resolver: ContentResolver, userId: Int): JSONObject {
++        val value = Settings.Secure.getStringForUser(resolver, OVERRIDES, userId)
++        return runCatching { JSONObject(value ?: "{}") }.getOrElse { JSONObject() }
++    }
++
++    fun writeOverride(resolver: ContentResolver, userId: Int, pkg: String, profile: Int?): Boolean {
++        val profiles = overrides(resolver, userId)
++        if (profile == null) profiles.remove(pkg) else profiles.put(pkg, profile)
++        return Settings.Secure.putStringForUser(resolver, OVERRIDES, profiles.toString(), userId)
++    }
++
++    fun profileLabel(context: Context, id: Int): String {
++        val label = if (id == 700) R.string.thermal_profile_gaming_in_call else profileLabels[id]
++        return label?.let(context::getString) ?: context.getString(R.string.thermal_profile_number, id)
++    }
++
++    fun reasonLabel(context: Context, reason: ProfileReason): String = context.getString(
++        when (reason) {
++            ProfileReason.AUTOMATIC -> R.string.thermal_reason_automatic
++            ProfileReason.SCREEN_LOCKED -> R.string.thermal_reason_screen_locked
++            ProfileReason.PHONE_CALL -> R.string.thermal_reason_phone_call
++            ProfileReason.CAMERA -> R.string.thermal_reason_camera
++            ProfileReason.PER_APP -> R.string.thermal_reason_per_app
++            ProfileReason.GAME_MODE -> R.string.thermal_reason_game_mode
++            ProfileReason.BATTERY_SAVER -> R.string.thermal_reason_battery_saver
++            ProfileReason.DISABLED -> R.string.thermal_reason_disabled
++        }
++    )
++}
+diff --git a/rootdir/etc/init.onyx.rc b/rootdir/etc/init.onyx.rc
+index a11f352..e3bdecb 100644
+--- a/rootdir/etc/init.onyx.rc
++++ b/rootdir/etc/init.onyx.rc
+@@ -42,7 +42,8 @@ on boot
+     # END: enableForceFullRecoveryForCRC
+ 
+     #MIUI ADD:Thermal_NodeReq
+-    chown system system /sys/class/thermal/thermal_message/sconfig
++    chown system system /sys/devices/virtual/thermal/thermal_message/sconfig
++    chmod 0660 /sys/devices/virtual/thermal/thermal_message/sconfig
+     chown system system /sys/class/thermal/thermal_message/balance_mode
+     chown cameraserver cameraserver /sys/class/thermal/thermal_message/torch_real_level
+     chown cameraserver cameraserver /sys/class/thermal/thermal_message/flash_state
+@@ -225,9 +226,6 @@ on property:sys.boot_completed=1
+     write /dev/kmsg "start qrtr-lookup after Boot completed "
+     start qrtr-lookup
+ 
+-    # Set thermal mode to mgame
+-    write /sys/devices/virtual/thermal/thermal_message/sconfig 19
+-
+     # for online boot cpu
+     wait /sys/class/thermal/thermal_message/boot_complete
+     write /sys/class/thermal/thermal_message/boot_complete 2
+diff --git a/sepolicy/private/compat/202404/202404.ignore.cil b/sepolicy/private/compat/202404/202404.ignore.cil
+index fc476ff..76cd24d 100644
+--- a/sepolicy/private/compat/202404/202404.ignore.cil
++++ b/sepolicy/private/compat/202404/202404.ignore.cil
+@@ -8,3 +8,5 @@
+     miui_customized_region_prop
+     vendor_hal_displayfeature_xiaomi_default
+     vendor_hal_displayfeature_xiaomi_service))
++
++(typeattributeset new_objects (vendor_sysfs_onyx_thermal_profile))
+diff --git a/sepolicy/private/compat/202504/202504.ignore.cil b/sepolicy/private/compat/202504/202504.ignore.cil
+index fc476ff..76cd24d 100644
+--- a/sepolicy/private/compat/202504/202504.ignore.cil
++++ b/sepolicy/private/compat/202504/202504.ignore.cil
+@@ -8,3 +8,5 @@
+     miui_customized_region_prop
+     vendor_hal_displayfeature_xiaomi_default
+     vendor_hal_displayfeature_xiaomi_service))
++
++(typeattributeset new_objects (vendor_sysfs_onyx_thermal_profile))
+diff --git a/sepolicy/private/compat/30.0/30.0.ignore.cil b/sepolicy/private/compat/30.0/30.0.ignore.cil
+index fc476ff..76cd24d 100644
+--- a/sepolicy/private/compat/30.0/30.0.ignore.cil
++++ b/sepolicy/private/compat/30.0/30.0.ignore.cil
+@@ -8,3 +8,5 @@
+     miui_customized_region_prop
+     vendor_hal_displayfeature_xiaomi_default
+     vendor_hal_displayfeature_xiaomi_service))
++
++(typeattributeset new_objects (vendor_sysfs_onyx_thermal_profile))
+diff --git a/sepolicy/private/compat/31.0/31.0.ignore.cil b/sepolicy/private/compat/31.0/31.0.ignore.cil
+index fc476ff..76cd24d 100644
+--- a/sepolicy/private/compat/31.0/31.0.ignore.cil
++++ b/sepolicy/private/compat/31.0/31.0.ignore.cil
+@@ -8,3 +8,5 @@
+     miui_customized_region_prop
+     vendor_hal_displayfeature_xiaomi_default
+     vendor_hal_displayfeature_xiaomi_service))
++
++(typeattributeset new_objects (vendor_sysfs_onyx_thermal_profile))
+diff --git a/sepolicy/private/compat/32.0/32.0.ignore.cil b/sepolicy/private/compat/32.0/32.0.ignore.cil
+index fc476ff..76cd24d 100644
+--- a/sepolicy/private/compat/32.0/32.0.ignore.cil
++++ b/sepolicy/private/compat/32.0/32.0.ignore.cil
+@@ -8,3 +8,5 @@
+     miui_customized_region_prop
+     vendor_hal_displayfeature_xiaomi_default
+     vendor_hal_displayfeature_xiaomi_service))
++
++(typeattributeset new_objects (vendor_sysfs_onyx_thermal_profile))
+diff --git a/sepolicy/private/compat/33.0/33.0.ignore.cil b/sepolicy/private/compat/33.0/33.0.ignore.cil
+index fc476ff..76cd24d 100644
+--- a/sepolicy/private/compat/33.0/33.0.ignore.cil
++++ b/sepolicy/private/compat/33.0/33.0.ignore.cil
+@@ -8,3 +8,5 @@
+     miui_customized_region_prop
+     vendor_hal_displayfeature_xiaomi_default
+     vendor_hal_displayfeature_xiaomi_service))
++
++(typeattributeset new_objects (vendor_sysfs_onyx_thermal_profile))
+diff --git a/sepolicy/private/compat/34.0/34.0.ignore.cil b/sepolicy/private/compat/34.0/34.0.ignore.cil
+index fc476ff..76cd24d 100644
+--- a/sepolicy/private/compat/34.0/34.0.ignore.cil
++++ b/sepolicy/private/compat/34.0/34.0.ignore.cil
+@@ -8,3 +8,5 @@
+     miui_customized_region_prop
+     vendor_hal_displayfeature_xiaomi_default
+     vendor_hal_displayfeature_xiaomi_service))
++
++(typeattributeset new_objects (vendor_sysfs_onyx_thermal_profile))
+diff --git a/sepolicy/private/parts_app.te b/sepolicy/private/parts_app.te
+index 3fe54ed..588e055 100644
+--- a/sepolicy/private/parts_app.te
++++ b/sepolicy/private/parts_app.te
+@@ -6,10 +6,21 @@ app_domain(parts_app)
+ allow parts_app activity_service:service_manager find;
+ allow parts_app activity_task_service:service_manager find;
+ allow parts_app audio_service:service_manager find;
++allow parts_app cameraserver_service:service_manager find;
++binder_call(parts_app, cameraserver)
++allow parts_app game_service:service_manager find;
+ allow parts_app netstats_service:service_manager find;
++allow parts_app notification_service:service_manager find;
++allow parts_app power_service:service_manager find;
++allow parts_app telecom_service:service_manager find;
++allow parts_app trust_service:service_manager find;
++allow parts_app window_service:service_manager find;
+ allow parts_app vendor_hal_displayfeature_xiaomi_service:service_manager find;
+ binder_call(parts_app, vendor_hal_displayfeature_xiaomi_default)
+ 
+ allow parts_app system_app_data_file:dir create_dir_perms;
+ allow parts_app system_app_data_file:file create_file_perms;
+ allow parts_app system_app_data_file:lnk_file create_file_perms;
++
++allow parts_app sysfs_thermal:dir search;
++allow parts_app vendor_sysfs_onyx_thermal_profile:file { getattr open read write };
+diff --git a/sepolicy/public/thermal_profile.te b/sepolicy/public/thermal_profile.te
+new file mode 100644
+index 0000000..097581d
+--- /dev/null
++++ b/sepolicy/public/thermal_profile.te
+@@ -0,0 +1,2 @@
++# Xiaomi thermal profile selection is exposed to Xiaomi Parts and mi_thermald.
++type vendor_sysfs_onyx_thermal_profile, fs_type, sysfs_type;
+diff --git a/sepolicy/vendor/genfs_contexts b/sepolicy/vendor/genfs_contexts
+index 9bcc96b..e708e31 100644
+--- a/sepolicy/vendor/genfs_contexts
++++ b/sepolicy/vendor/genfs_contexts
+@@ -13,6 +13,9 @@ genfscon sysfs /devices/platform/soc/soc:spf_core_platform/soc:spf_core_platform
+ # Fingerprint
+ genfscon sysfs /devices/virtual/touch/touch_dev/fod_press_status u:object_r:sysfs_tp_fodstatus:s0
+ 
++# Xiaomi thermal profile control
++genfscon sysfs /devices/virtual/thermal/thermal_message/sconfig u:object_r:vendor_sysfs_onyx_thermal_profile:s0
++
+ # Info 
+ genfscon sysfs /kernel/hardware_info_to_dump/hardw_info u:object_r:vendor_sysfs_hardwareinfo:s0
+ # LED
+diff --git a/sepolicy/vendor/thermal_profile.te b/sepolicy/vendor/thermal_profile.te
+new file mode 100644
+index 0000000..ca4e4a8
+--- /dev/null
++++ b/sepolicy/vendor/thermal_profile.te
+@@ -0,0 +1,3 @@
++# Set ownership and mode on the Xiaomi thermal profile node.
++allow vendor_init vendor_sysfs_onyx_thermal_profile:file { getattr open read setattr };
++allow mi_thermald vendor_sysfs_onyx_thermal_profile:file rw_file_perms;
