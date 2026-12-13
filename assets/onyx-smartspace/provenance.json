@@ -1,10 +1,10 @@
 {
   "package": "com.google.android.as",
-  "original_version_code": 17000140,
-  "original_version_name": "C.9.playstore.pixel11.1009419057",
-  "original_apk_sha256": "417c0a7aa18f7c54174bba33bf02fba623ead200f4a54cd0ce66c57d6c8fdc1a",
-  "compressed_sha256": "0e4fb3e01347b9b655b3561c7f2229dc9df2777d72a3fd7847ffd9997d5c9f51",
-  "compressed_bytes": 40354792,
+  "original_version_code": 17013181,
+  "original_version_name": "C.10.playstore.pixel11.1033435992",
+  "original_apk_sha256": "5e85da2d238adfe4eabb7d00db6a6fb16978b6783554681cc88bfa8e817e3716",
+  "compressed_sha256": "581e13512026a0811687c45af410e5daebf96e7a09f34d4bafad6bce66b0732c",
+  "compressed_bytes": 35873116,
   "source": "Unmodified Google-signed installed APK read with Windows adb.exe from the user device; no app data",
   "signer_certificate_sha256": "3af39ab967aaa5d279e49b5f769cb66e40799838bc8799343ee57ae435d2455b"
 }

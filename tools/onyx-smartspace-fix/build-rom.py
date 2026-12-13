@@ -19,31 +19,31 @@ import subprocess
 import tempfile
 import zipfile
 
-INPUT_SHA256 = '417c0a7aa18f7c54174bba33bf02fba623ead200f4a54cd0ce66c57d6c8fdc1a'
-BLOCK_SHA256 = '1edd9fdff7d6ea5f9d29578770e8415fb97e540b35ab44141ad40dc026c788f6'
-OLD_VERSION, NEW_VERSION = 17000140, 17000142
-OLD_NAME = 'C.9.playstore.pixel11.1009419057'
+INPUT_SHA256 = '5e85da2d238adfe4eabb7d00db6a6fb16978b6783554681cc88bfa8e817e3716'
+BLOCK_SHA256 = '850f782174b5d04b2d1d04c98e4b3dee3eeaee4b45aa10c84937cf2fa8c409d2'
+OLD_VERSION, NEW_VERSION = 17013181, 17013183
+OLD_NAME = 'C.10.playstore.pixel11.1033435992'
 NEW_NAME = OLD_NAME + '.onyx.2'
 BRIDGE = 'Ldev/loukious/onyx/smartspacefix/CalendarBridge;'
 OWN_PACKAGE = 'dev/loukious/onyx/smartspacefix/'
 METHODS = re.compile(r'^\.method[^\n]+\n.*?^\.end method', re.M | re.S)
 SIGNATURES = {
-    "sam": {
-        "<init>(Lyjy;Laknf;Landroid/content/Context;Lhkp;Lhkp;Lamdm;Ljava/util/concurrent/Executor;Lsan;Ltms;Lagmg;Ltbf;Lsbe;Lnas;)V": "79ab7a3478111c2a0606867e0e3a56fb303a2fe402aaf63b5f41cccbb0766322",
-        "c(Ljava/lang/String;Landroid/app/smartspace/SmartspaceTargetEvent;Lalus;)Ljava/lang/Object;": "f09a25710b9ab7e7842d0d649e79ffb102e6e399741dd3b35f703d3db40655ea",
-        "j(ZLalus;)Ljava/lang/Object;": "ec0ab11bfc64e91fe257644748d6479d7b0af1c8190b946c4573e6e8a1d715b4",
-        "v(Lalus;)Ljava/lang/Object;": "d2d23df6bfaf736c76c8cfa3da4b7dd68649593e4e0fe6c003eadb8ea81ac533",
-        "x(Ljava/util/List;)V": "d1b973942b655e4dce3ac69b2d21d26c1b61a07feb7fed5781009e54fcdd8dfc",
-        "y(Ljava/util/List;)V": "6ec43089aae1f06448f61f5d951a29578387ef4fdf339bf8c4d8ab05c98b3991"
+    "sfc": {
+        "<init>(Lyph;Laktk;Landroid/content/Context;Lhlz;Lhlz;Lamjr;Ljava/util/concurrent/Executor;Lsfd;Lqbs;Lagrz;Lnky;Lsfw;Lnel;)V": "637deab2fb9e2fc952902bc63c60e8a5ed8d652cec7159b942bb745ed5aedc46",
+        "c(Ljava/lang/String;Landroid/app/smartspace/SmartspaceTargetEvent;Lamax;)Ljava/lang/Object;": "075af0f465b4713cb3b50c01b29a714ef03a6f2e0b99e731d34aee885f4fed25",
+        "j(ZLamax;)Ljava/lang/Object;": "f0469b37f2b5afdb8b94e34be1e9d3722043fe11113f18b5f6ec1a6ba2635946",
+        "v(Lamax;)Ljava/lang/Object;": "de97c741ab231355085c712313710d86dde9b2583e4cb5d8ed59897b122b5837",
+        "x(Ljava/util/List;)V": "cc36beb1fba85c71b3f598b68f3ee35d9bc67af67586573a56c2a735bf979a07",
+        "y(Ljava/util/List;)V": "c2c6e7357f919950a765fbc0c3414cd32dce49a0b903820b06b23daff86651b4"
     },
     "tx": {
-        "a(Ljava/lang/String;Lsp;)Lsn;": "0a1e6a8b8cbd96c7306c583ba0ceb2a1dc744031daaf5cfb69157e6d2afc3231"
+        "a(Ljava/lang/String;Lsp;)Lsn;": "eb13482df2f640b6b633ab472ece65b31340bcefc8789635cafbf8a789897af6"
     },
     "ud": {
-        "a()Lagpl;": "8db7013367901858041a5ce8e91b32af1d5544f4490a237df1604ba5309c7ef7"
+        "a()Lagve;": "2fd3a7c8f473a5a7b1160528a06f48cfca280abb4fcb2a3a68ba54eb142f621d"
     }
 }
-CTOR_ANCHOR = '    iput-object p3, p0, Lsam;->b:Landroid/content/Context;'
+CTOR_ANCHOR = '    iput-object p3, p0, Lsfc;->b:Landroid/content/Context;'
 CTOR_CALL = f'    invoke-static {{p0, p3}}, {BRIDGE}->initialize(Ljava/lang/Object;Landroid/content/Context;)V'
 
 def sha(data):
@@ -63,22 +63,22 @@ def alias(sig):
 def wrapper(klass, sig):
     name = sig.split('(')[0]
     native = f'L{klass};->{alias(sig)}'
-    if klass == 'sam' and name == 'v':
+    if klass == 'sfc' and name == 'v':
         lines = [f'invoke-static/range {{p0 .. p1}}, {BRIDGE}->beforeRefresh(Ljava/lang/Object;Ljava/lang/Object;)V',
                  f'invoke-virtual/range {{p0 .. p1}}, {native}', 'move-result-object v0', 'return-object v0']
-    elif klass == 'sam' and name in ('x', 'y'):
+    elif klass == 'sfc' and name in ('x', 'y'):
         before, after = ('beforeUpsert', 'afterUpsert') if name == 'y' else ('beforeRemove', 'afterRemove')
         lines = ([f'invoke-static/range {{p0 .. p1}}, {BRIDGE}->normalizeCalendarEntries(Ljava/lang/Object;Ljava/util/List;)Ljava/util/List;',
                   'move-result-object p1'] if name == 'y' else []) + [
                  f'invoke-static/range {{p0 .. p1}}, {BRIDGE}->{before}(Ljava/lang/Object;Ljava/util/List;)V',
                  f'invoke-virtual/range {{p0 .. p1}}, {native}',
                  f'invoke-static/range {{p0 .. p0}}, {BRIDGE}->{after}(Ljava/lang/Object;)V', 'return-void']
-    elif klass == 'sam' and name == 'j':
+    elif klass == 'sfc' and name == 'j':
         lines = [f'invoke-static/range {{p0 .. p0}}, {BRIDGE}->beforeSelect(Ljava/lang/Object;)V',
                  f'invoke-virtual/range {{p0 .. p2}}, {native}', 'move-result-object v0',
                  f'invoke-static {{p0, p1, v0}}, {BRIDGE}->afterSelect(Ljava/lang/Object;ZLjava/lang/Object;)Ljava/lang/Object;',
                  'move-result-object v0', 'return-object v0']
-    elif klass == 'sam' and name == 'c':
+    elif klass == 'sfc' and name == 'c':
         lines = [f'invoke-static {{p0, p2}}, {BRIDGE}->beforeDismiss(Ljava/lang/Object;Ljava/lang/Object;)V',
                  f'invoke-virtual/range {{p0 .. p3}}, {native}', 'move-result-object v0',
                  f'invoke-static {{p0, p2}}, {BRIDGE}->afterDismiss(Ljava/lang/Object;Ljava/lang/Object;)V', 'return-object v0']
@@ -87,7 +87,7 @@ def wrapper(klass, sig):
                  f'invoke-static {{v0, p1}}, {BRIDGE}->markSearch(Ljava/lang/Object;Ljava/lang/String;)V', 'return-object v0']
     elif klass == 'ud':
         lines = [f'invoke-static/range {{p0 .. p0}}, {BRIDGE}->readAllPages(Ljava/lang/Object;)Ljava/lang/Object;',
-                 'move-result-object v0', 'if-eqz v0, :onyx_pages_fallback', 'check-cast v0, Lagpl;', 'return-object v0',
+                 'move-result-object v0', 'if-eqz v0, :onyx_pages_fallback', 'check-cast v0, Lagve;', 'return-object v0',
                  ':onyx_pages_fallback', f'invoke-virtual/range {{p0 .. p0}}, {native}', 'move-result-object v0', 'return-object v0']
     else:
         raise ValueError(f'Unsupported wrapper: {klass}.{sig}')
@@ -99,7 +99,7 @@ def patch_class(klass, source):
     for sig, expected in SIGNATURES[klass].items():
         method = found.get(sig)
         if method is None or sha(method.encode()) != expected:
-            raise ValueError(f'Unsupported exact C.9 contract: {klass}.{sig}')
+            raise ValueError(f'Unsupported exact C.10 contract: {klass}.{sig}')
         if sig.startswith('<init>'):
             if method.count(CTOR_ANCHOR) != 1:
                 raise ValueError('Constructor context assignment differs')
@@ -307,19 +307,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('input_apk', type=Path)
     parser.add_argument('work_dir', type=Path)
-    parser.add_argument('--output', type=Path, help='Default: WORK_DIR/AndroidSystemIntelligence-C9-onyx.apk')
+    parser.add_argument('--output', type=Path, help='Default: WORK_DIR/AndroidSystemIntelligence-C10-onyx.apk')
     parser.add_argument('--sdk', type=Path, default=Path(os.environ.get('ANDROID_SDK_ROOT', os.environ.get('ANDROID_HOME', str(Path.home() / 'Android/Sdk')))))
     parser.add_argument('--platform', default='android-37.0')
     parser.add_argument('--build-tools', default='36.0.0')
     parser.add_argument('--apktool', default=shutil.which('apktool') or str(Path.home() / '.local/bin/apktool'))
     args = parser.parse_args()
     module, original, work = Path(__file__).resolve().parent, args.input_apk.resolve(strict=True), args.work_dir.resolve()
-    output = args.output.resolve() if args.output else work / 'AndroidSystemIntelligence-C9-onyx.apk'
+    output = args.output.resolve() if args.output else work / 'AndroidSystemIntelligence-C10-onyx.apk'
     if output == original:
         parser.error('Output must not overwrite original source APK')
     original_bytes = original.read_bytes()
     if sha(original_bytes) != INPUT_SHA256:
-        parser.error('Input differs from the inspected C.9 APK SHA256')
+        parser.error('Input differs from the inspected C.10 APK SHA256')
     if run([args.apktool, '--version'], capture=True).strip() != '3.0.3':
         parser.error('Exact code contract requires Apktool 3.0.3')
     android_jar = args.sdk / 'platforms' / args.platform / 'android.jar'

@@ -29,13 +29,13 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
-/** ROM-packaged calendar correction called directly from the examined C.9 classes. */
+/** ROM-packaged calendar correction called directly from the examined C.10 classes. */
 public final class CalendarBridge {
     private static final String PACKAGE = "com.google.android.as";
     private static final String TAG = "OnyxSmartspace";
-    // Native C.9 calendar templates, shared with its notification calendar renderer.
-    private static final int CALENDAR_EVENT_DURING = 0x7f1400f0;
-    private static final int CALENDAR_EVENT_PRE = 0x7f1400f1;
+    // Native C.10 calendar templates, shared with its notification calendar renderer.
+    private static final int CALENDAR_EVENT_DURING = 0x7f1400f1;
+    private static final int CALENDAR_EVENT_PRE = 0x7f1400f2;
     private static final int DURATION_MIN = 0x7f120004;
     private static final Object LOCK = new Object();
     private static final Map<Object, Provider> PROVIDERS = new WeakHashMap<>();
@@ -47,7 +47,7 @@ public final class CalendarBridge {
 
     public static void initialize(Object provider, Context context) {
         try {
-            if (provider == null || !"sam".equals(provider.getClass().getName())) return;
+            if (provider == null || !"sfc".equals(provider.getClass().getName())) return;
             if (context == null) context = (Context)field(provider.getClass(), "b").get(provider);
             if (!boot(context, provider.getClass().getClassLoader())) return;
             state(provider);
@@ -351,7 +351,7 @@ public final class CalendarBridge {
                 }, changes, null, targetHandler, Context.RECEIVER_NOT_EXPORTED);
                 handler = targetHandler;
                 contract = resolved;
-                Log.i(TAG, "Enabled ROM calendar bridge for verified C.9 contract");
+                Log.i(TAG, "Enabled ROM calendar bridge for verified C.10 contract");
                 return true;
             } catch (Throwable failure) {
                 worker.quitSafely();
@@ -361,7 +361,7 @@ public final class CalendarBridge {
     }
 
     private static Provider state(Object provider) throws Throwable {
-        if (provider == null || !"sam".equals(provider.getClass().getName())) return null;
+        if (provider == null || !"sfc".equals(provider.getClass().getName())) return null;
         Contract api = contract;
         if (api == null) {
             Context context = (Context)field(provider.getClass(), "b").get(provider);
@@ -435,7 +435,7 @@ public final class CalendarBridge {
 
     private static boolean inProviderMethod(String name) {
         for (StackTraceElement frame : Thread.currentThread().getStackTrace()) {
-            if ("sam".equals(frame.getClassName()) && name.equals(frame.getMethodName())) return true;
+            if ("sfc".equals(frame.getClassName()) && name.equals(frame.getMethodName())) return true;
         }
         return false;
     }
@@ -565,7 +565,7 @@ public final class CalendarBridge {
         long expiry() { return Math.min(end, windowEnd); }
     }
 
-    /** Resolves the C.9 contract before activating any behavior, independent of versionCode. */
+    /** Resolves the C.10 contract before activating any behavior, independent of versionCode. */
     private static final class Contract {
         final ClassLoader loader;
         final Class<?> providerClass, calendarClass, resultClass, readClass, resumeClass, eventClass;
@@ -583,24 +583,24 @@ public final class CalendarBridge {
 
         Contract(ClassLoader loader) throws Throwable {
             this.loader = loader;
-            providerClass = Class.forName("sam", false, loader);
+            providerClass = Class.forName("sfc", false, loader);
             readClass = Class.forName("ud", false, loader);
-            calendarClass = Class.forName("hil", false, loader);
-            resultClass = Class.forName("rzm", false, loader);
-            resumeClass = Class.forName("sal", false, loader);
+            calendarClass = Class.forName("hjv", false, loader);
+            resultClass = Class.forName("seb", false, loader);
+            resumeClass = Class.forName("sfb", false, loader);
             eventClass = Class.forName("android.app.smartspace.SmartspaceTargetEvent", false, loader);
             Class<?> targetClass = Class.forName("android.app.smartspace.SmartspaceTarget", false, loader);
-            Class<?> pair = Class.forName("alrt", false, loader);
-            Class<?> continuation = Class.forName("alus", false, loader);
-            Class<?> settings = Class.forName("san", false, loader);
+            Class<?> pair = Class.forName("alxx", false, loader);
+            Class<?> continuation = Class.forName("amax", false, loader);
+            Class<?> settings = Class.forName("sfd", false, loader);
             Class<?> spec = Class.forName("sp", false, loader);
-            Class<?> flow = Class.forName("amky", false, loader);
-            Class<?> future = Class.forName("dgk", false, loader);
+            Class<?> flow = Class.forName("amrd", false, loader);
+            Class<?> future = Class.forName("dgy", false, loader);
             Class<?> callback = Class.forName("uc", false, loader);
-            Class<?> metadata = Class.forName("hiz", false, loader);
-            providerCache = field(providerClass, "t");
+            Class<?> metadata = Class.forName("hkj", false, loader);
+            providerCache = field(providerClass, "x");
             providerSettings = field(providerClass, "d");
-            providerFlow = field(providerClass, "l");
+            providerFlow = field(providerClass, "p");
             readSpec = field(readClass, "a");
             readResults = field(readClass, "d");
             readExecutor = field(readClass, "e");
@@ -647,7 +647,7 @@ public final class CalendarBridge {
             pairConstructor = constructor(pair, Object.class, Object.class);
             futureConstructor = constructor(future);
             callbackConstructor = constructor(callback, readClass, future);
-            noOp = field(Class.forName("amme", false, loader), "a").get(null);
+            noOp = field(Class.forName("amsj", false, loader), "a").get(null);
             Class<?> instant = windowEnd.getType();
             instantParse = method(instant, "parse", CharSequence.class);
             metadataConstructor = constructor(metadata, String.class, String.class, String.class,

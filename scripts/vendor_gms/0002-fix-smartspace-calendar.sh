@@ -5,11 +5,11 @@ project_dir="${1:?usage: 0002-fix-smartspace-calendar.sh /path/to/vendor/gms}"
 patches_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 helper_dir="$patches_dir/tools/onyx-smartspace-fix"
 work_dir="$helper_dir/.work"
-base_asset="$patches_dir/assets/onyx-smartspace/AndroidSystemIntelligence-C9.apk.xz"
+base_asset="$patches_dir/assets/onyx-smartspace/AndroidSystemIntelligence-C10.apk.xz"
 prebuilt_dir="$project_dir/product/packages/privileged_apps/DevicePersonalizationAiAiPrebuiltPixel2026"
 prebuilt="$prebuilt_dir/DevicePersonalizationAiAiPrebuiltPixel2026.apk"
-input_apk="$work_dir/AndroidSystemIntelligence-C9.original.apk"
-output_apk="$work_dir/AndroidSystemIntelligence-C9-onyx.apk"
+input_apk="$work_dir/AndroidSystemIntelligence-C10.original.apk"
+output_apk="$work_dir/AndroidSystemIntelligence-C10-onyx.apk"
 stamp="$work_dir/applied-inputs.txt"
 
 [[ -f "$prebuilt" && -f "$base_asset" && -f "$helper_dir/build-rom.py" ]] || {
@@ -50,7 +50,7 @@ if [[ "$fingerprint" = "$previous_fingerprint" && "$current_hash" = "$previous_o
     exit 0
 fi
 case "$current_hash" in
-    8371170e6b80c2ce842592171bce7d65f8aeaeae78955bb414517d6883109f2c|417c0a7aa18f7c54174bba33bf02fba623ead200f4a54cd0ce66c57d6c8fdc1a|3c3d21f9618fd25db7ce8b25953e9d6e35634ee615b1035b5b3bf068b2dbca73) ;;
+    8371170e6b80c2ce842592171bce7d65f8aeaeae78955bb414517d6883109f2c|417c0a7aa18f7c54174bba33bf02fba623ead200f4a54cd0ce66c57d6c8fdc1a|3c3d21f9618fd25db7ce8b25953e9d6e35634ee615b1035b5b3bf068b2dbca73|2ee8d0cf572d9f4bdb1c8289e9e2e12e80d09dc7c1c04c2e1f93fb1e50f0815b|5e85da2d238adfe4eabb7d00db6a6fb16978b6783554681cc88bfa8e817e3716) ;;
     *)
         [[ -n "$previous_output" && "$current_hash" = "$previous_output" ]] || {
             printf 'Unexamined AIAI prebuilt %s; review it before updating the calendar patch.\n' "$current_hash" >&2
@@ -62,7 +62,7 @@ if [[ ! -f "$input_apk" ]]; then
     xz --decompress --stdout "$base_asset" > "$input_apk.next"
     mv -- "$input_apk.next" "$input_apk"
 fi
-printf '%s  %s\n' '417c0a7aa18f7c54174bba33bf02fba623ead200f4a54cd0ce66c57d6c8fdc1a' "$input_apk" | sha256sum --check --status
+printf '%s  %s\n' '5e85da2d238adfe4eabb7d00db6a6fb16978b6783554681cc88bfa8e817e3716' "$input_apk" | sha256sum --check --status
 python3 "$helper_dir/build-rom.py" "$input_apk" "$work_dir/build" --output "$output_apk"
 output_hash="$(sha256sum "$output_apk")"
 output_hash="${output_hash%% *}"
