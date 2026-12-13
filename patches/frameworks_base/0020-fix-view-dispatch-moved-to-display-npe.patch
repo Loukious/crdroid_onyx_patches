@@ -1,0 +1,105 @@
+diff --git a/core/java/android/view/View.java b/core/java/android/view/View.java
+index ba7fc7cd4d347..5682c947dd0e9 100644
+--- a/core/java/android/view/View.java
++++ b/core/java/android/view/View.java
+@@ -23007,9 +23007,9 @@ public class View implements Drawable.Callback, KeyEvent.Callback,
+      * @see #onMovedToDisplay(int, Configuration)
+      */
+     void dispatchMovedToDisplay(Display display, Configuration config) {
+-        mAttachInfo.mDisplay = display;
+-        mAttachInfo.mDisplayState = display.getState();
+-        onMovedToDisplay(display.getDisplayId(), config);
++        if (mAttachInfo != null) {
++            onMovedToDisplay(display.getDisplayId(), config);
++        }
+     }
+ 
+     /**
+diff --git a/core/java/android/view/ViewRootImpl.java b/core/java/android/view/ViewRootImpl.java
+index d2e607cf181dd..7822db293361c 100644
+--- a/core/java/android/view/ViewRootImpl.java
++++ b/core/java/android/view/ViewRootImpl.java
+@@ -2749,6 +2749,8 @@ public final class ViewRootImpl implements ViewParent,
+         // if moving between the displays also involved a configuration change.
+         updateInternalDisplay(displayId, mView.getResources());
+         mImeFocusController.onMovedToDisplay();
++        // Update the window's shared AttachInfo before notifying attached views.
++        mAttachInfo.mDisplay = mDisplay;
+         mAttachInfo.mDisplayState = mDisplay.getState();
+         if (mExtraDisplayListenerLogging) {
+             logAndTrace("onMovedToDisplay DisplayState: " + mAttachInfo.mDisplayState);
+diff --git a/core/tests/coretests/src/android/view/ViewRootImplTest.java b/core/tests/coretests/src/android/view/ViewRootImplTest.java
+index 45abebcbcb60e..1aac0871c4d8b 100644
+--- a/core/tests/coretests/src/android/view/ViewRootImplTest.java
++++ b/core/tests/coretests/src/android/view/ViewRootImplTest.java
+@@ -80,6 +80,7 @@ import android.graphics.Insets;
+ import android.graphics.Rect;
+ import android.hardware.display.DisplayManager;
+ import android.hardware.display.DisplayManagerGlobal;
++import android.hardware.display.VirtualDisplay;
+ import android.os.Binder;
+ import android.os.VibrationAttributes;
+ import android.platform.test.annotations.DisableFlags;
+@@ -99,6 +100,7 @@ import android.util.SequenceUtils;
+ import android.view.WindowInsets.Side;
+ import android.view.WindowInsets.Type;
+ import android.view.accessibility.AccessibilityManager;
++import android.widget.FrameLayout;
+ import android.window.ClientWindowFrames;
+ import android.window.OnBackInvokedDispatcher;
+ 
+@@ -216,6 +218,54 @@ public class ViewRootImplTest {
+         mAfterDrawThrowable = null;
+     }
+ 
++    @Test
++    public void movedToDisplay_whileChildIsAttaching() {
++        sInstrumentation.runOnMainSync(() -> {
++            final DisplayManager displayManager = sContext.getSystemService(DisplayManager.class);
++            final Display initialDisplay = displayManager.getDisplay(Display.DEFAULT_DISPLAY);
++            final VirtualDisplay virtualDisplay = displayManager.createVirtualDisplay(TAG,
++                    320, 240, 160, null, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY);
++            assertNotNull(virtualDisplay);
++            try {
++                final Display targetDisplay = virtualDisplay.getDisplay();
++                final Context context = sContext.createDisplayContext(initialDisplay);
++                final ViewRootImpl viewRoot = new ViewRootImpl(context, initialDisplay);
++                final Configuration config = context.getResources().getConfiguration();
++                final AtomicInteger lastMove = new AtomicInteger(Display.INVALID_DISPLAY);
++                final View child = new View(context) {
++                    @Override
++                    public void onMovedToDisplay(int displayId, Configuration newConfig) {
++                        assertEquals(displayId, getDisplay().getDisplayId());
++                        lastMove.set(displayId);
++                    }
++                };
++                final ViewGroup root = new FrameLayout(context) {
++                    @Override
++                    protected void onAttachedToWindow() {
++                        super.onAttachedToWindow();
++                        assertFalse(child.isAttachedToWindow());
++                        viewRoot.onMovedToDisplay(targetDisplay.getDisplayId(), config);
++                    }
++                };
++                root.addView(child);
++                viewRoot.mView = root;
++                try {
++                    root.dispatchAttachedToWindow(viewRoot.mAttachInfo, View.VISIBLE);
++                    assertEquals(targetDisplay.getDisplayId(), child.getDisplay().getDisplayId());
++                    assertEquals(Display.INVALID_DISPLAY, lastMove.get());
++
++                    viewRoot.onMovedToDisplay(initialDisplay.getDisplayId(), config);
++                    assertEquals(initialDisplay.getDisplayId(), lastMove.get());
++                } finally {
++                    root.dispatchDetachedFromWindow();
++                    viewRoot.mView = null;
++                }
++            } finally {
++                virtualDisplay.release();
++            }
++        });
++    }
++
+     @Test
+     public void adjustLayoutParamsForCompatibility_layoutFullscreen() {
+         final WindowManager.LayoutParams attrs = new WindowManager.LayoutParams(TYPE_APPLICATION);
