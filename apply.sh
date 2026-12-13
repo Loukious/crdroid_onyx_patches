@@ -18,6 +18,7 @@
 #        SKIP_KERNEL=1        don't fetch/stage the kernel Image
 #        SKIP_FIRMWARE=1      don't overlay the firmware blobs
 #        SKIP_WLAN=1          don't overlay the wlan driver
+#        ONYX_ORANGEFOX_ZIP   local copy of the pinned OrangeFox ZIP
 #        GITHUB_TOKEN         used for the release API if the repo is private
 #
 #   stage_kernel also records the release tag it staged in
@@ -83,6 +84,7 @@ ylw()  { printf '\033[33m%s\033[0m\n' "$*"; }
 # project whose path component contains an underscore can't silently break.
 declare -A PROJECT=(
     [bionic]="bionic"
+    [build_make]="build/make"
     [build_release]="build/release"
     [build_soong]="build/soong"
     [device_xiaomi_onyx]="device/xiaomi/onyx"

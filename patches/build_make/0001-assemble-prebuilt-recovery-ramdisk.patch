@@ -1,0 +1,226 @@
+diff --git a/core/Makefile b/core/Makefile
+index 2827850..d82c8ff 100644
+--- a/core/Makefile
++++ b/core/Makefile
+@@ -2783,9 +2783,24 @@ $(INTERNAL_RECOVERY_RAMDISK_FILES_TIMESTAMP): $(MKBOOTFS) \
+ 	$(BOARD_RECOVERY_IMAGE_PREPARE)
+ 	$(hide) touch $@
+ 
++ifdef BOARD_RECOVERY_RAMDISK_BASE
++ifeq ($(strip $(BOARD_RECOVERY_RAMDISK_COPY_PATHS)),)
++$(error BOARD_RECOVERY_RAMDISK_BASE requires BOARD_RECOVERY_RAMDISK_COPY_PATHS)
++endif
++recovery_ramdisk_overlay := $(BUILD_SYSTEM)/../tools/releasetools/recovery_ramdisk.py
++$(recovery_uncompressed_ramdisk): $(INTERNAL_RECOVERY_RAMDISK_FILES_TIMESTAMP) \
++    $(BOARD_RECOVERY_RAMDISK_BASE) $(recovery_ramdisk_overlay) $(LZ4)
++	@echo ----- Merging recovery ramdisk ------
++	$(MKBOOTFS) -d $(TARGET_OUT) $(TARGET_RECOVERY_ROOT_OUT) > $@.generated
++	python3 $(recovery_ramdisk_overlay) --lz4 $(LZ4) \
++	    $(BOARD_RECOVERY_RAMDISK_BASE) $@.generated $@.tmp $(BOARD_RECOVERY_RAMDISK_COPY_PATHS)
++	$(hide) mv $@.tmp $@
++	$(hide) rm $@.generated
++else
+ $(recovery_uncompressed_ramdisk): $(INTERNAL_RECOVERY_RAMDISK_FILES_TIMESTAMP)
+ 	@echo ----- Making uncompressed recovery ramdisk ------
+ 	$(MKBOOTFS) -d $(TARGET_OUT) $(TARGET_RECOVERY_ROOT_OUT) > $@
++endif
+ 
+ $(recovery_ramdisk): $(recovery_uncompressed_ramdisk) $(COMPRESSION_COMMAND_DEPS)
+ 	@echo ----- Making compressed recovery ramdisk ------
+@@ -6610,6 +6625,7 @@ ifdef BUILDING_RECOVERY_IMAGE
+     $(BUILT_TARGET_FILES_DIR): $(INSTALLED_RECOVERYIMAGE_TARGET)
+   endif
+   $(BUILT_TARGET_FILES_DIR): $(INTERNAL_RECOVERYIMAGE_FILES)
++  $(BUILT_TARGET_FILES_DIR): $(BOARD_RECOVERY_RAMDISK_BASE)
+ endif
+ 
+ # Conditionally depend on the image files if the image is being built so the
+@@ -6764,6 +6780,10 @@ ifneq (,$(INSTALLED_RECOVERYIMAGE_TARGET)$(filter true,$(BOARD_USES_RECOVERY_AS_
+ ifneq (true,$(BOARD_INCLUDE_RECOVERY_RAMDISK_IN_VENDOR_BOOT))
+ 	$(hide) $(call package_files-copy-root, \
+ 	    $(TARGET_RECOVERY_ROOT_OUT),$(zip_root)/$(PRIVATE_RECOVERY_OUT)/RAMDISK)
++ifdef BOARD_RECOVERY_RAMDISK_BASE
++	$(hide) $(ACP) $(BOARD_RECOVERY_RAMDISK_BASE) $(zip_root)/$(PRIVATE_RECOVERY_OUT)/ramdisk-base.cpio.lz4
++	$(hide) printf '%s\n' $(BOARD_RECOVERY_RAMDISK_COPY_PATHS) > $(zip_root)/$(PRIVATE_RECOVERY_OUT)/ramdisk-copy-paths.txt
++endif
+ endif
+ 	@# OTA install helpers
+ 	$(hide) $(call package_files-copy-root, \
+diff --git a/tools/releasetools/Android.bp b/tools/releasetools/Android.bp
+index 1357c84..c91a728 100644
+--- a/tools/releasetools/Android.bp
++++ b/tools/releasetools/Android.bp
+@@ -235,6 +235,7 @@ python_library_host {
+         "common.py",
+         "images.py",
+         "rangelib.py",
++        "recovery_ramdisk.py",
+         "sparse_img.py",
+     ],
+     data: [
+diff --git a/tools/releasetools/common.py b/tools/releasetools/common.py
+index 89a7abb..4c64692 100644
+--- a/tools/releasetools/common.py
++++ b/tools/releasetools/common.py
+@@ -17,6 +17,7 @@ from __future__ import print_function
+ import base64
+ import collections
+ import copy
++import contextlib
+ import datetime
+ import errno
+ import fnmatch
+@@ -45,6 +46,7 @@ from dataclasses import dataclass
+ from hashlib import sha1, sha256
+ 
+ import images
++import recovery_ramdisk
+ import sparse_img
+ from blockimgdiff import BlockImageDiff
+ 
+@@ -1754,22 +1756,36 @@ def _MakeRamdisk(sourcedir, fs_config_file=None,
+ 
+   cmd.append(os.path.join(sourcedir, "RAMDISK"))
+ 
+-  p1 = Run(cmd, stdout=subprocess.PIPE)
+   if ramdisk_format == RamdiskFormat.LZ4:
+-    p2 = Run(["lz4", "-l", "-12", "--favor-decSpeed"], stdin=p1.stdout,
+-             stdout=ramdisk_img.file.fileno())
++    compress = ["lz4", "-l", "-12", "--favor-decSpeed"]
+   elif ramdisk_format == RamdiskFormat.XZ:
+-    p2 = Run(["xz", "-f", "-c", "--check=crc32", "--lzma2=dict=32MiB"], stdin=p1.stdout,
+-             stdout=ramdisk_img.file.fileno())
++    compress = ["xz", "-f", "-c", "--check=crc32", "--lzma2=dict=32MiB"]
+   elif ramdisk_format == RamdiskFormat.GZ:
+-    p2 = Run(["gzip"], stdin=p1.stdout, stdout=ramdisk_img.file.fileno())
++    compress = ["gzip"]
+   else:
+     raise ValueError("Only support lz4, xz or gzip ramdisk format.")
+ 
+-  p2.wait()
+-  p1.wait()
+-  assert p1.returncode == 0, "mkbootfs of %s ramdisk failed" % (sourcedir,)
+-  assert p2.returncode == 0, "compression of %s ramdisk failed" % (sourcedir,)
++  with contextlib.ExitStack() as stack:
++    base = os.path.join(sourcedir, "ramdisk-base.cpio.lz4")
++    p1 = None
++    if os.path.isfile(base):
++      # Release signing can replace the generated recovery OTA certificates.
++      with open(os.path.join(sourcedir, "ramdisk-copy-paths.txt")) as paths:
++        copy_paths = paths.read().split()
++      generated = subprocess.check_output([FindHostToolPath(cmd[0]), *cmd[1:]])
++      source = stack.enter_context(tempfile.TemporaryFile())
++      recovery_ramdisk.merge_lz4(base, generated, copy_paths, source,
++                                 FindHostToolPath("lz4"))
++      source.seek(0)
++    else:
++      p1 = Run(cmd, stdout=subprocess.PIPE)
++      source = p1.stdout
++    p2 = Run(compress, stdin=source, stdout=ramdisk_img.file.fileno())
++    p2.wait()
++    if p1 is not None:
++      p1.wait()
++      assert p1.returncode == 0, "mkbootfs of %s ramdisk failed" % (sourcedir,)
++    assert p2.returncode == 0, "compression of %s ramdisk failed" % (sourcedir,)
+ 
+   return ramdisk_img
+ 
+diff --git a/tools/releasetools/recovery_ramdisk.py b/tools/releasetools/recovery_ramdisk.py
+new file mode 100644
+index 0000000..235f67b
+--- /dev/null
++++ b/tools/releasetools/recovery_ramdisk.py
+@@ -0,0 +1,93 @@
++# SPDX-License-Identifier: Apache-2.0
++
++"""Merge selected generated files into a prebuilt newc recovery ramdisk."""
++
++import argparse
++import os
++import stat
++import subprocess
++
++
++def _read_archive(data):
++  archive = memoryview(data)
++  entries = {}
++  offset = 0
++  while offset < len(data):
++    header = data[offset:offset + 110]
++    if len(header) != 110 or header[:6] not in (b"070701", b"070702"):
++      raise ValueError(f"Invalid newc header at offset {offset}")
++    mode = int(header[14:22], 16)
++    size = int(header[54:62], 16)
++    name_size = int(header[94:102], 16)
++    name_end = offset + 110 + name_size
++    body = (name_end + 3) & ~3
++    end = (body + size + 3) & ~3
++    name = data[offset + 110:name_end]
++    if end > len(data) or not name.endswith(b"\0") or b"\0" in name[:-1]:
++      raise ValueError(f"Invalid newc entry at offset {offset}")
++    name = name[:-1].removeprefix(b"./")
++    entry = archive[offset:end]
++    if name == b"TRAILER!!!":
++      if size or any(archive[end:]):
++        raise ValueError("Unexpected data after newc trailer")
++      return entries, entry
++    if name != b"." and any(part in (b"", b".", b"..") for part in name.split(b"/")):
++      raise ValueError(f"Invalid newc path: {name!r}")
++    if name in entries:
++      raise ValueError(f"Duplicate newc entry: {name!r}")
++    entries[name] = mode, entry
++    offset = end
++  raise ValueError("Missing newc trailer")
++
++
++def merge_lz4(base_path, generated, copy_paths, output, lz4="lz4"):
++  """Write a newc archive using the base and paths from a mkbootfs archive."""
++  paths = [os.fsencode(path) for path in copy_paths]
++  if not paths or any(any(part in (b"", b".", b"..") for part in path.split(b"/"))
++                      for path in paths):
++    raise ValueError("Expected relative recovery ramdisk paths")
++
++  base, trailer = _read_archive(subprocess.check_output([lz4, "-qdc", base_path]))
++  source, _ = _read_archive(generated)
++  missing = set(paths) - source.keys()
++  if missing:
++    raise ValueError(f"Generated recovery ramdisk is missing {sorted(missing)!r}")
++
++  def selected(name):
++    return any(name == path or name.startswith(path + b"/") for path in paths)
++
++  parents = set()
++  for name in paths:
++    parent = name.rpartition(b"/")[0]
++    while parent:
++      entry = source.get(parent) if selected(parent) else base.get(parent) or source.get(parent)
++      if entry is None or not stat.S_ISDIR(entry[0]):
++        raise ValueError(f"Recovery ramdisk parent is not a directory: {parent!r}")
++      if parent not in base:
++        parents.add(parent)
++      parent = parent.rpartition(b"/")[0]
++
++  for name, (_, entry) in base.items():
++    if not selected(name):
++      output.write(entry)
++  for name, (_, entry) in source.items():
++    if name in parents or selected(name):
++      output.write(entry)
++  output.write(trailer)
++  output.write(bytes(-output.tell() % 512))
++
++
++def main():
++  parser = argparse.ArgumentParser(description=__doc__)
++  parser.add_argument("--lz4", default="lz4")
++  parser.add_argument("base")
++  parser.add_argument("generated")
++  parser.add_argument("output")
++  parser.add_argument("copy_paths", nargs="+")
++  args = parser.parse_args()
++  with open(args.generated, "rb") as generated, open(args.output, "wb") as output:
++    merge_lz4(args.base, generated.read(), args.copy_paths, output, args.lz4)
++
++
++if __name__ == "__main__":
++  main()

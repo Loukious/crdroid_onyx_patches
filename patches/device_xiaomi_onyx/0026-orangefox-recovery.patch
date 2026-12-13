@@ -1,0 +1,24 @@
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index 96f5f1b..3d3938e 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -218,6 +218,11 @@ TARGET_VENDOR_PROP += $(DEVICE_PATH)/properties/vendor.prop
+ 
+ # Recovery
+ BOARD_EXCLUDE_KERNEL_FROM_RECOVERY_IMAGE := true
++BOARD_RECOVERY_RAMDISK_BASE := $(DEVICE_PATH)/recovery/orangefox.cpio.lz4
++BOARD_RECOVERY_RAMDISK_COPY_PATHS := \
++    lib/firmware/o10u \
++    lib/modules \
++    system/etc/security/otacerts.zip
+ TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/rootdir/etc/fstab.qcom
+ TARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888
+ TARGET_USERIMAGES_USE_F2FS := true
+diff --git a/recovery/.gitignore b/recovery/.gitignore
+new file mode 100644
+index 0000000..54c0976
+--- /dev/null
++++ b/recovery/.gitignore
+@@ -0,0 +1,2 @@
++/orangefox.cpio.lz4
++/.orangefox-*/
