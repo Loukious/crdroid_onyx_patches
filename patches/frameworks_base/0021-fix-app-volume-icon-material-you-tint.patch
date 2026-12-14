@@ -1,0 +1,53 @@
+diff --git a/packages/SystemUI/res/drawable/ic_app_volume.xml b/packages/SystemUI/res/drawable/ic_app_volume.xml
+index 7b2a88fc15395..7d1d5ba8e78b8 100644
+--- a/packages/SystemUI/res/drawable/ic_app_volume.xml
++++ b/packages/SystemUI/res/drawable/ic_app_volume.xml
+@@ -19,8 +19,7 @@
+     android:width="24dp"
+     android:height="24dp"
+     android:viewportWidth="24"
+-    android:viewportHeight="24"
+-    android:tint="?attr/colorControlNormal">
++    android:viewportHeight="24">
+     <path
+         android:pathData="M 10.001 3 C 9.448 3 9 3.448 9.001 4.001 L 9.01 13.55 C 8.41 13.21 7.73 13 7.01 13 C 4.79 13 3 14.79 3 17 C 3 19.21 4.79 21 7.01 21 C 9.23 21 11 19.21 11 17 L 11 7 L 14 7 C 14.552 7 15 6.552 15 6 L 15 4 C 15 3.448 14.552 3 14 3 L 10.001 3 Z"
+         android:fillColor="@android:color/white"
+diff --git a/packages/SystemUI/res/layout/volume_dialog_bottom_section.xml b/packages/SystemUI/res/layout/volume_dialog_bottom_section.xml
+index cb82f212123ff..de5f7c230d059 100644
+--- a/packages/SystemUI/res/layout/volume_dialog_bottom_section.xml
++++ b/packages/SystemUI/res/layout/volume_dialog_bottom_section.xml
+@@ -33,7 +33,7 @@
+         android:layout_width="@dimen/volume_dialog_button_size"
+         android:layout_height="@dimen/volume_dialog_button_size"
+         android:layout_gravity="center"
+-        android:background="@drawable/volume_dialog_captions_button_transition_bg"
++        android:background="@drawable/ripple_drawable_20dp"
+         android:contentDescription="@string/accessibility_volume_settings"
+         android:scaleType="centerInside"
+         android:soundEffectsEnabled="false"
+diff --git a/packages/SystemUI/src/com/android/systemui/volume/dialog/appvolume/ui/binder/VolumeDialogAppVolumeButtonViewBinder.kt b/packages/SystemUI/src/com/android/systemui/volume/dialog/appvolume/ui/binder/VolumeDialogAppVolumeButtonViewBinder.kt
+index 52b5c8529c92b..3807def795c95 100644
+--- a/packages/SystemUI/src/com/android/systemui/volume/dialog/appvolume/ui/binder/VolumeDialogAppVolumeButtonViewBinder.kt
++++ b/packages/SystemUI/src/com/android/systemui/volume/dialog/appvolume/ui/binder/VolumeDialogAppVolumeButtonViewBinder.kt
+@@ -41,14 +41,15 @@ constructor(
+             }
+             .launchInTraced("VDAVBVB#isVisible", this)
+ 
+-        // Set color filter to match captions button disabled state (theme-aware), unless the
+-        // volume panel look colors the button like its own buttons.
++        // Match the settings button's dynamic Material You primary accent color, unless a custom
++        // volume panel look styles the button itself.
+         if (expansionInteractor.look?.bindAppVolumeButton(appVolumeButton) != true) {
+-            appVolumeButton.setColorFilter(
+-                appVolumeButton.context.getColor(
+-                    com.android.internal.R.color.materialColorOnSurface
++            appVolumeButton.imageTintList =
++                android.content.res.ColorStateList.valueOf(
++                    appVolumeButton.context.getColor(
++                        com.android.internal.R.color.materialColorPrimary
++                    )
+                 )
+-            )
+         }
+ 
+         appVolumeButton.setOnClickListener {

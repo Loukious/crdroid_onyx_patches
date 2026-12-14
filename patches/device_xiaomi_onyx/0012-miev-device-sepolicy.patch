@@ -1,3 +1,16 @@
+diff --git a/sepolicy/vendor/device.te b/sepolicy/vendor/device.te
+index 06b984a..a1b2c3d 100644
+--- a/sepolicy/vendor/device.te
++++ b/sepolicy/vendor/device.te
+@@ -9,4 +9,7 @@ type vendor_displaylog_device, dev_type;
+ # Fingerprint
+ type vendor_fingerprint_device, dev_type;
+ 
++# Miev
++type miev_device, dev_type;
++
+ # Touchfeature
+ type touchfeature_device, dev_type;
 diff --git a/sepolicy/vendor/file_contexts b/sepolicy/vendor/file_contexts
 index 50f4308..7c49981 100644
 --- a/sepolicy/vendor/file_contexts

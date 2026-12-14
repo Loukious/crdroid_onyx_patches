@@ -1,0 +1,27 @@
+diff --git a/sepolicy/vendor/device.te b/sepolicy/vendor/device.te
+index a1b2c3d..b2c3d4e 100644
+--- a/sepolicy/vendor/device.te
++++ b/sepolicy/vendor/device.te
+@@ -12,5 +12,8 @@ type vendor_fingerprint_device, dev_type;
+ # Miev
+ type miev_device, dev_type;
+ 
++# Metis/Migt
++type migt_dev, dev_type;
++
+ # Touchfeature
+ type touchfeature_device, dev_type;
+diff --git a/sepolicy/vendor/file.te b/sepolicy/vendor/file.te
+index 1234567..2345678 100644
+--- a/sepolicy/vendor/file.te
++++ b/sepolicy/vendor/file.te
+@@ -14,6 +14,9 @@ type vendor_sysfs_displayfeature, fs_type, sysfs_type;
+ # Fingerprint
+ type sysfs_tp_fodstatus, fs_type, sysfs_type;
+ 
++# Metis/Migt
++type sysfs_migt, fs_type, sysfs_type;
++
+ # Sensor
+ type vendor_aon_vendor_data_file, data_file_type, file_type;
+ 

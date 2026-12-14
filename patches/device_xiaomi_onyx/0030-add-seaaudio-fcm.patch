@@ -1,0 +1,18 @@
+diff --git a/configs/hidl/compatibility_matrix.device.xml b/configs/hidl/compatibility_matrix.device.xml
+index 1111111..2222222 100644
+--- a/configs/hidl/compatibility_matrix.device.xml
++++ b/configs/hidl/compatibility_matrix.device.xml
+@@ -92,6 +92,13 @@
+             <instance>default</instance>
+         </interface>
+     </hal>
++    <hal format="aidl" optional="true">
++        <name>vendor.xiaomi.hardware.seaaudio</name>
++        <interface>
++            <name>ISeaAudio</name>
++            <instance>default</instance>
++        </interface>
++    </hal>
+     <hal format="aidl" optional="true">
+         <name>vendor.xiaomi.sensor.camera</name>
+         <interface>
