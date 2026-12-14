@@ -1,6 +1,16 @@
 Evolution X 17.0 — POCO F7 (onyx) — unofficial builds by Loukious
 https://github.com/Loukious/crave_aosp_builder/discussions
 
+2026-12-14 (12.5)
+- Sync latest Evolution X 12.5 platform and device sources.
+- Update the Balanced kernel to Linux 6.18.67 (with KernelSU Next + built-in SUSFS v2.4.0) and fix an arm-smmu-qcom deferred probe race.
+- Port Duck RKP HAL and update keymaster firmware to OS3.0.303.0.WOLCNXM (unstubbed CSR V2).
+- Update patched Android System Intelligence (At a Glance calendar bridge) to C.10.
+- Fix a desktop-mode SystemUI crash in View.dispatchMovedToDisplay.
+- Fix the per-app volume button background blur/transparency and Material You accent tint in the volume dialog.
+- Fix volume dialog vertical centering in portrait and prevent bottom-icon clipping in landscape.
+- Update bundled OrangeFox recovery (OFOX-2026-12-13-onyx): fix fastbootd USB enumeration, remove the ~29s partition-details stall, and restrict initial FBE unlock to User 0 to protect Secure Spaces.
+
 2026-12-08 (12.5)
 - Update to Evolution X 12.5 and sync the latest platform sources.
 - Improve notification shade scrolling and Quick Settings expansion,
