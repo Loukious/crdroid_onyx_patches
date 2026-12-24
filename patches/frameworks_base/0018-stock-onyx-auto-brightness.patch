@@ -1,10 +1,26 @@
 diff --git a/services/core/java/com/android/server/display/AutomaticBrightnessController.java b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
-index f56ab2790cce6..55de9a42d94d8 100644
+index 4fc03edafe054..4e192f6447bc2 100644
 --- a/services/core/java/com/android/server/display/AutomaticBrightnessController.java
 +++ b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
-@@ -302,6 +302,42 @@ public class AutomaticBrightnessController {
- 
-     private boolean mAutoBrightnessOneShot;
+@@ -309,9 +309,58 @@ public class AutomaticBrightnessController {
+     private void stopOneShotLightSensor() {
+         if (mAutoBrightnessOneShot && mLightSensorEnabled) {
+             mSensorManager.unregisterListener(mLightSensorListener);
++            if (mOnyxBrightnessSensorPolicy != null) {
++                mOnyxBrightnessSensorPolicy.setEnabled(false);
++            }
++        }
++    }
++
++    private void scheduleStopOneShotLightSensor() {
++        mOneShotBrightnessScheduled = true;
++        if (mOnyxBrightnessSensorPolicy != null) {
++            // Onyx ends sampling as soon as the one-shot brightness can be used.
++            stopOneShotLightSensor();
++        } else {
++            mHandler.postDelayed(mStopOneShotLightSensor, ONE_SHOT_BRIGHTNESS_DELAY_MILLIS);
+         }
+     }
  
 +    // Installed by the display controller only on devices with the Onyx policy overlay.
 +    private OnyxBrightnessSensorPolicy mOnyxBrightnessSensorPolicy;
@@ -45,17 +61,19 @@ index f56ab2790cce6..55de9a42d94d8 100644
      AutomaticBrightnessController(Callbacks callbacks, Looper looper,
              SensorManager sensorManager, Sensor lightSensor,
              SparseArray<BrightnessMappingStrategy> brightnessMappingStrategyMap,
-@@ -473,7 +509,9 @@ public class AutomaticBrightnessController {
+@@ -483,7 +532,11 @@ public class AutomaticBrightnessController {
              boolean userChangedAutoBrightnessAdjustment, int displayPolicy, int displayState,
              boolean useNormalBrightnessForDoze, boolean shouldResetShortTermModel,
              boolean autoBrightnessOneShot) {
 +        final int previousState = mState;
          mState = state;
-+        if (mOnyxBrightnessSensorPolicy != null) handleSettingsChange(autoBrightnessOneShot);
++        if (mOnyxBrightnessSensorPolicy != null) {
++            handleSettingsChange(autoBrightnessOneShot);
++        }
          boolean changed = setBrightnessConfiguration(configuration, shouldResetShortTermModel);
          changed |= setDisplayPolicy(displayPolicy);
          mDisplayState = displayState;
-@@ -492,7 +530,7 @@ public class AutomaticBrightnessController {
+@@ -502,7 +555,7 @@ public class AutomaticBrightnessController {
          if (userInitiatedChange && enable) {
              prepareBrightnessAdjustmentSample();
          }
@@ -64,7 +82,18 @@ index f56ab2790cce6..55de9a42d94d8 100644
  
          boolean isBrightnessThrottled = mBrightnessClamperController.isThrottled();
          if (mIsBrightnessThrottled != isBrightnessThrottled) {
-@@ -510,6 +548,7 @@ public class AutomaticBrightnessController {
+@@ -511,7 +564,9 @@ public class AutomaticBrightnessController {
+             changed = true;
+         }
+ 
+-        handleSettingsChange(autoBrightnessOneShot);
++        if (mOnyxBrightnessSensorPolicy == null) {
++            handleSettingsChange(autoBrightnessOneShot);
++        }
+         if (changed) {
+             updateAutoBrightness(false /*sendUpdate*/, userInitiatedChange);
+         }
+@@ -519,6 +574,7 @@ public class AutomaticBrightnessController {
  
      public void stop() {
          setLightSensorEnabled(false);
@@ -72,33 +101,42 @@ index f56ab2790cce6..55de9a42d94d8 100644
      }
  
      public boolean hasUserDataPoints() {
-@@ -558,9 +597,23 @@ public class AutomaticBrightnessController {
+@@ -567,18 +623,24 @@ public class AutomaticBrightnessController {
      }
  
      private void handleSettingsChange(boolean autoBrightnessOneShot) {
-+        if (mOnyxBrightnessSensorPolicy != null) {
-+            if (mState == AUTO_BRIGHTNESS_ENABLED && mLightSensorEnabled
-+                    && mAutoBrightnessOneShot && !autoBrightnessOneShot) {
-+                mOnyxBrightnessSensorPolicy.setEnabled(true);
-+                registerLightSensor();
-+            } else if (mLightSensorEnabled && !mAutoBrightnessOneShot
-+                    && autoBrightnessOneShot && mAmbientLuxValid) {
-+                mSensorManager.unregisterListener(mLightSensorListener);
-+                mOnyxBrightnessSensorPolicy.setEnabled(false);
-+            }
-+            // An invalid one-shot still needs its first reading. updateAutoBrightness() releases
-+            // the light sensors once that reading has produced a usable brightness.
-+            mAutoBrightnessOneShot = autoBrightnessOneShot;
-+            return;
-+        }
-         if (mAutoBrightnessOneShot && !autoBrightnessOneShot) {
+-        if (mAutoBrightnessOneShot != autoBrightnessOneShot) {
+-            mHandler.removeCallbacks(mStopOneShotLightSensor);
+-            mOneShotBrightnessScheduled = false;
+-        }
+-        if (mAutoBrightnessOneShot && !autoBrightnessOneShot && mLightSensorEnabled) {
 -            mSensorManager.registerListener(mLightSensorListener, mLightSensor,
 -                    mCurrentLightSensorRate * 1000, mHandler);
-+            registerLightSensor();
-         } else if (!mAutoBrightnessOneShot && autoBrightnessOneShot) {
-             mSensorManager.unregisterListener(mLightSensorListener);
+-        } else if (!mAutoBrightnessOneShot && autoBrightnessOneShot && mLightSensorEnabled) {
+-            mOneShotBrightnessScheduled = true;
+-            mHandler.postDelayed(mStopOneShotLightSensor, ONE_SHOT_BRIGHTNESS_DELAY_MILLIS);
++        if (mAutoBrightnessOneShot == autoBrightnessOneShot) {
++            return;
          }
-@@ -720,6 +773,7 @@ public class AutomaticBrightnessController {
+         mAutoBrightnessOneShot = autoBrightnessOneShot;
++        mHandler.removeCallbacks(mStopOneShotLightSensor);
++        mOneShotBrightnessScheduled = false;
++        if (!mLightSensorEnabled
++                || (mOnyxBrightnessSensorPolicy != null && mState != AUTO_BRIGHTNESS_ENABLED)) {
++            return;
++        }
++        if (!autoBrightnessOneShot) {
++            if (mOnyxBrightnessSensorPolicy != null) {
++                mOnyxBrightnessSensorPolicy.setEnabled(true);
++            }
++            registerLightSensor();
++        } else if (mOnyxBrightnessSensorPolicy == null || mAmbientLuxValid) {
++            scheduleStopOneShotLightSensor();
++        }
+     }
+ 
+     private boolean setDisplayPolicy(int policy) {
+@@ -734,6 +796,7 @@ public class AutomaticBrightnessController {
          ipw.println("mAmbientBrightnessThresholdsIdle=" + mAmbientBrightnessThresholdsIdle);
          ipw.println("mScreenBrightnessThresholds=" + mScreenBrightnessThresholds);
          ipw.println("mScreenBrightnessThresholdsIdle=" + mScreenBrightnessThresholdsIdle);
@@ -106,7 +144,7 @@ index f56ab2790cce6..55de9a42d94d8 100644
      }
  
      public float[] getLastSensorValues() {
-@@ -744,14 +798,22 @@ public class AutomaticBrightnessController {
+@@ -758,14 +821,22 @@ public class AutomaticBrightnessController {
      }
  
      private boolean setLightSensorEnabled(boolean enable) {
@@ -131,7 +169,7 @@ index f56ab2790cce6..55de9a42d94d8 100644
                  return true;
              }
          } else if (mLightSensorEnabled) {
-@@ -769,12 +831,24 @@ public class AutomaticBrightnessController {
+@@ -785,12 +856,24 @@ public class AutomaticBrightnessController {
              mHandler.removeMessages(MSG_UPDATE_AMBIENT_LUX);
              unregisterForegroundAppUpdater();
              mSensorManager.unregisterListener(mLightSensorListener);
@@ -156,7 +194,7 @@ index f56ab2790cce6..55de9a42d94d8 100644
          mHandler.removeMessages(MSG_UPDATE_AMBIENT_LUX);
  
          if (mAmbientLightRingBuffer.size() == 0) {
-@@ -787,7 +861,8 @@ public class AutomaticBrightnessController {
+@@ -803,7 +886,8 @@ public class AutomaticBrightnessController {
  
      private void applyLightSensorMeasurement(long time, float lux) {
          mRecentLightSamples++;
@@ -166,7 +204,7 @@ index f56ab2790cce6..55de9a42d94d8 100644
          mAmbientLightRingBuffer.push(time, lux);
          // Remember this sample value.
          mLastObservedLux = lux;
-@@ -804,11 +879,18 @@ public class AutomaticBrightnessController {
+@@ -820,11 +904,18 @@ public class AutomaticBrightnessController {
              }
              mCurrentLightSensorRate = lightSensorRate;
              mSensorManager.unregisterListener(mLightSensorListener);
@@ -187,7 +225,7 @@ index f56ab2790cce6..55de9a42d94d8 100644
      private boolean setAutoBrightnessAdjustment(float adjustment) {
          return mCurrentBrightnessMapper.setAutoBrightnessAdjustment(adjustment);
      }
-@@ -822,7 +904,10 @@ public class AutomaticBrightnessController {
+@@ -838,7 +929,10 @@ public class AutomaticBrightnessController {
              lux = 0;
          }
          mAmbientLux = lux;
@@ -199,7 +237,7 @@ index f56ab2790cce6..55de9a42d94d8 100644
              mAmbientBrighteningThreshold =
                      mAmbientBrightnessThresholdsIdle.getBrighteningThreshold(lux);
              mAmbientDarkeningThreshold =
-@@ -931,6 +1016,7 @@ public class AutomaticBrightnessController {
+@@ -947,6 +1041,7 @@ public class AutomaticBrightnessController {
      }
  
      private void updateAmbientLux() {
@@ -207,13 +245,13 @@ index f56ab2790cce6..55de9a42d94d8 100644
          long time = mClock.getSensorEventScaleTime();
          mAmbientLightRingBuffer.prune(time - mAmbientLightHorizonLong);
          updateAmbientLux(time);
-@@ -1080,6 +1166,9 @@ public class AutomaticBrightnessController {
+@@ -1095,8 +1190,7 @@ public class AutomaticBrightnessController {
+             mCallbacks.updateBrightness();
          }
-         if (mAutoBrightnessOneShot) {
-             mSensorManager.unregisterListener(mLightSensorListener);
-+            if (mOnyxBrightnessSensorPolicy != null) {
-+                mOnyxBrightnessSensorPolicy.setEnabled(false);
-+            }
+         if (mAutoBrightnessOneShot && mLightSensorEnabled && !mOneShotBrightnessScheduled) {
+-            mOneShotBrightnessScheduled = true;
+-            mHandler.postDelayed(mStopOneShotLightSensor, ONE_SHOT_BRIGHTNESS_DELAY_MILLIS);
++            scheduleStopOneShotLightSensor();
          }
      }
  
@@ -425,7 +463,7 @@ index 0917ceae8debc..a9310f8bd553f 100644
              Pair<float[], float[]> curve = mConfig.getCurve();
              Spline spline = Spline.createSpline(curve.first, curve.second);
 diff --git a/services/core/java/com/android/server/display/DisplayDeviceConfig.java b/services/core/java/com/android/server/display/DisplayDeviceConfig.java
-index f9bda4b88b64c..f16f558942938 100644
+index c49783e9cd9fd..3698a4ea07d42 100644
 --- a/services/core/java/com/android/server/display/DisplayDeviceConfig.java
 +++ b/services/core/java/com/android/server/display/DisplayDeviceConfig.java
 @@ -1145,6 +1145,10 @@ public class DisplayDeviceConfig {
@@ -789,10 +827,10 @@ index 0000000000000..1963d69c4269a
 +}
 diff --git a/services/core/java/com/android/server/display/OnyxBrightnessSensorPolicy.java b/services/core/java/com/android/server/display/OnyxBrightnessSensorPolicy.java
 new file mode 100644
-index 0000000000000..f6e1f4b729a97
+index 0000000000000..fe121bf7c9d30
 --- /dev/null
 +++ b/services/core/java/com/android/server/display/OnyxBrightnessSensorPolicy.java
-@@ -0,0 +1,387 @@
+@@ -0,0 +1,410 @@
 +/*
 + * Copyright (C) 2026 The Android Open Source Project
 + *
@@ -894,13 +932,16 @@ index 0000000000000..f6e1f4b729a97
 +    private final Map<String, Boolean> mExcludedTorchCameras = new HashMap<>();
 +    private final OnyxLuxPolicy.SampleTime mMainSampleTime = new OnyxLuxPolicy.SampleTime();
 +    private final OnyxLuxPolicy.SampleTime mAssistSampleTime = new OnyxLuxPolicy.SampleTime();
-+    private boolean mEnabled;
++    private volatile boolean mEnabled;
 +    private boolean mAssistRegistered;
 +    private boolean mPocketRegistered;
 +    private boolean mTorchRegistered;
-+    private boolean mStopped;
++    private volatile boolean mStopped;
 +    private float mPocketValue;
 +    private long mFastChangeUntil = Long.MIN_VALUE;
++    // Re-enabling replaces the token so a previous receiver cannot deliver stale touches.
++    private volatile Object mTouchTrackingToken;
++    private final Runnable mUpdateTouchTracking = this::updateTouchTracking;
 +    private InputMonitor mInputMonitor;
 +    private InputEventReceiver mInputReceiver;
 +    private final Rect mTouchRect = new Rect();
@@ -943,6 +984,7 @@ index 0000000000000..f6e1f4b729a97
 +        if (mStopped && enabled) return;
 +        if (enabled == mEnabled) return;
 +        mEnabled = enabled;
++        mTouchTrackingToken = enabled ? new Object() : null;
 +        mPolicy.setEnabled(enabled, now());
 +        mFastChangeUntil = Long.MIN_VALUE;
 +        mFastRateState.reset(enabled && firstAutoBrightness);
@@ -958,7 +1000,6 @@ index 0000000000000..f6e1f4b729a97
 +                mPocketRegistered = mSensorManager.registerListener(mPocketListener, mPocketSensor,
 +                        SensorManager.SENSOR_DELAY_NORMAL, mHandler);
 +            }
-+            startTouchTracking();
 +        } else {
 +            mMainSampleTime.clear();
 +            mAssistSampleTime.clear();
@@ -967,18 +1008,18 @@ index 0000000000000..f6e1f4b729a97
 +            if (mPocketRegistered) mSensorManager.unregisterListener(mPocketListener);
 +            mAssistRegistered = false;
 +            mPocketRegistered = false;
-+            if (mInputReceiver != null) mInputReceiver.dispose();
-+            if (mInputMonitor != null) mInputMonitor.dispose();
-+            mInputReceiver = null;
-+            mInputMonitor = null;
 +        }
++        // Creating the monitor takes the WindowManager lock. Defer it because the caller may
++        // hold the brightness lock. The receiver must also be disposed on its own Looper.
++        mHandler.removeCallbacks(mUpdateTouchTracking);
++        mHandler.postAtTime(mUpdateTouchTracking, mClock.uptimeMillis());
 +    }
 +
 +    void stop() {
++        mStopped = true;
 +        setEnabled(false);
 +        if (mTorchRegistered) mCameraManager.unregisterTorchCallback(mTorchCallback);
 +        mTorchRegistered = false;
-+        mStopped = true;
 +    }
 +
 +    boolean onMainLight(long time, float lux) {
@@ -1108,8 +1149,16 @@ index 0000000000000..f6e1f4b729a97
 +        scheduleUpdate();
 +    }
 +
++    private void updateTouchTracking() {
++        stopTouchTracking();
++        final Object token = mTouchTrackingToken;
++        if (token != null && !mStopped) {
++            startTouchTracking(token);
++        }
++    }
++
 +    @SuppressWarnings("deprecation")
-+    private void startTouchTracking() {
++    private void startTouchTracking(Object token) {
 +        if (mConfig.touchRect.isEmpty()) return;
 +        InputManager inputManager = mContext.getSystemService(InputManager.class);
 +        if (inputManager == null || mDisplayManager == null) return;
@@ -1120,8 +1169,10 @@ index 0000000000000..f6e1f4b729a97
 +                @Override
 +                public void onInputEvent(InputEvent event) {
 +                    try {
-+                        if (mEnabled && event instanceof MotionEvent motion
-+                                && motion.isTouchEvent()) onTouch(motion);
++                        if (!mStopped && token == mTouchTrackingToken
++                                && event instanceof MotionEvent motion && motion.isTouchEvent()) {
++                            onTouch(motion);
++                        }
 +                    } finally {
 +                        finishInputEvent(event, false);
 +                    }
@@ -1129,7 +1180,17 @@ index 0000000000000..f6e1f4b729a97
 +            };
 +        } catch (RuntimeException e) {
 +            Slog.w(TAG, "Unable to monitor ALS cover touches", e);
-+            if (mInputMonitor != null) mInputMonitor.dispose();
++            stopTouchTracking();
++        }
++    }
++
++    private void stopTouchTracking() {
++        if (mInputReceiver != null) {
++            mInputReceiver.dispose();
++            mInputReceiver = null;
++        }
++        if (mInputMonitor != null) {
++            mInputMonitor.dispose();
 +            mInputMonitor = null;
 +        }
 +    }
@@ -3000,10 +3061,10 @@ index 0000000000000..2c8866feea88c
 +}
 diff --git a/services/tests/displayservicetests/src/com/android/server/display/OnyxBrightnessSensorPolicyTest.java b/services/tests/displayservicetests/src/com/android/server/display/OnyxBrightnessSensorPolicyTest.java
 new file mode 100644
-index 0000000000000..39f46229d7b85
+index 0000000000000..2cd7b7dda59e7
 --- /dev/null
 +++ b/services/tests/displayservicetests/src/com/android/server/display/OnyxBrightnessSensorPolicyTest.java
-@@ -0,0 +1,409 @@
+@@ -0,0 +1,484 @@
 +/*
 + * Copyright (C) 2026 The Android Open Source Project
 + *
@@ -3027,6 +3088,7 @@ index 0000000000000..39f46229d7b85
 +import static org.junit.Assert.assertTrue;
 +import static org.mockito.ArgumentMatchers.any;
 +import static org.mockito.ArgumentMatchers.anyInt;
++import static org.mockito.ArgumentMatchers.anyString;
 +import static org.mockito.ArgumentMatchers.eq;
 +import static org.mockito.Mockito.never;
 +import static org.mockito.Mockito.times;
@@ -3040,8 +3102,15 @@ index 0000000000000..39f46229d7b85
 +import android.hardware.SensorManager;
 +import android.hardware.camera2.CameraCharacteristics;
 +import android.hardware.camera2.CameraManager;
++import android.hardware.display.DisplayManager;
++import android.hardware.input.InputManager;
 +import android.os.Handler;
 +import android.os.test.TestLooper;
++import android.view.Display;
++import android.view.IInputMonitorHost;
++import android.view.InputChannel;
++import android.view.InputMonitor;
++import android.view.SurfaceControl;
 +
 +import androidx.test.ext.junit.runners.AndroidJUnit4;
 +import androidx.test.filters.SmallTest;
@@ -3060,6 +3129,7 @@ index 0000000000000..39f46229d7b85
 +/** Tests platform registration and the elapsed-realtime to uptime scheduling boundary. */
 +@SmallTest
 +@RunWith(AndroidJUnit4.class)
++@SuppressWarnings("deprecation")
 +public class OnyxBrightnessSensorPolicyTest {
 +    private static final int ASSIST_TYPE = 33171055;
 +    private static final int POCKET_TYPE = 33171027;
@@ -3073,12 +3143,16 @@ index 0000000000000..39f46229d7b85
 +    @Mock private CameraManager mCameraManager;
 +    @Mock private CameraCharacteristics mRearCharacteristics;
 +    @Mock private CameraCharacteristics mFrontCharacteristics;
++    @Mock private DisplayManager mDisplayManager;
++    @Mock private InputManager mInputManager;
++    @Mock private IInputMonitorHost mInputMonitorHost;
 +
 +    private final List<Float> mLuxUpdates = new ArrayList<>();
 +    private FakeClock mClock;
 +    private TestLooper mLooper;
 +    private Handler mHandler;
 +    private OnyxBrightnessSensorPolicy mPolicy;
++    private InputChannel[] mTouchChannels;
 +
 +    @Before
 +    public void setUp() {
@@ -3096,7 +3170,15 @@ index 0000000000000..39f46229d7b85
 +
 +    @After
 +    public void tearDown() {
-+        if (mPolicy != null) mPolicy.stop();
++        if (mPolicy != null) {
++            mPolicy.stop();
++            mLooper.dispatchAll();
++        }
++        if (mTouchChannels != null) {
++            for (InputChannel channel : mTouchChannels) {
++                channel.dispose();
++            }
++        }
 +    }
 +
 +    @Test
@@ -3125,6 +3207,50 @@ index 0000000000000..39f46229d7b85
 +        verify(mSensorManager, times(1)).unregisterListener(rear);
 +        verify(mSensorManager, times(1)).unregisterListener(pocket);
 +        assertFalse(mPolicy.shouldUseFastRate());
++    }
++
++    @Test
++    public void touchTracking_createsAndDisposesMonitorOnHandler() throws Exception {
++        setUpTouchMonitor();
++        createPolicy(0);
++        mPolicy.setEnabled(true);
++        verify(mInputManager, never()).monitorGestureInput(anyString(), eq(Display.DEFAULT_DISPLAY));
++        mLooper.dispatchAll();
++        verify(mInputManager).monitorGestureInput(anyString(), eq(Display.DEFAULT_DISPLAY));
++
++        mPolicy.setEnabled(false);
++        verify(mInputMonitorHost, never()).dispose();
++        mLooper.dispatchAll();
++        verify(mInputMonitorHost).dispose();
++    }
++
++    @Test
++    public void touchTracking_rapidReenableCreatesOnlyOneMonitor() throws Exception {
++        setUpTouchMonitor();
++        createPolicy(0);
++        mPolicy.setEnabled(true);
++        mPolicy.setEnabled(false);
++        mPolicy.setEnabled(true);
++        mLooper.dispatchAll();
++        verify(mInputManager).monitorGestureInput(anyString(), eq(Display.DEFAULT_DISPLAY));
++        verify(mInputMonitorHost, never()).dispose();
++
++        mPolicy.stop();
++        mPolicy.setEnabled(true);
++        verify(mInputMonitorHost, never()).dispose();
++        mLooper.dispatchAll();
++        verify(mInputMonitorHost).dispose();
++        verify(mInputManager).monitorGestureInput(anyString(), eq(Display.DEFAULT_DISPLAY));
++    }
++
++    @Test
++    public void touchTracking_stopCancelsPendingMonitorCreation() {
++        setUpTouchMonitor();
++        createPolicy(0);
++        mPolicy.setEnabled(true);
++        mPolicy.stop();
++        mLooper.dispatchAll();
++        verify(mInputManager, never()).monitorGestureInput(anyString(), eq(Display.DEFAULT_DISPLAY));
 +    }
 +
 +    @Test
@@ -3353,6 +3479,16 @@ index 0000000000000..39f46229d7b85
 +                OnyxBrightnessSensorPolicy.Config.stock(true, 4475),
 +                (lux, fast, slow, fastChange) -> mLuxUpdates.add(lux),
 +                1500, 1000, warmup, RATE_MILLIS, 1000, 1000);
++    }
++
++    private void setUpTouchMonitor() {
++        when(mContext.getSystemService(DisplayManager.class)).thenReturn(mDisplayManager);
++        when(mContext.getSystemService(InputManager.class)).thenReturn(mInputManager);
++        mTouchChannels = InputChannel.openInputChannelPair("OnyxBrightnessSensorPolicyTest");
++        InputMonitor monitor = new InputMonitor(mTouchChannels[1], mInputMonitorHost,
++                new SurfaceControl());
++        when(mInputManager.monitorGestureInput(anyString(), eq(Display.DEFAULT_DISPLAY)))
++                .thenReturn(monitor);
 +    }
 +
 +    private void setUpCameras() throws Exception {
@@ -4294,7 +4430,7 @@ index b06b74b438701..99ef80f5c65f0 100644
    <java-symbol type="bool" name="config_autoBrightnessResetAmbientLuxAfterWarmUp" />
    <java-symbol type="bool" name="config_notificationHeaderClickableForExpand" />
 diff --git a/services/core/java/com/android/server/display/DisplayPowerController.java b/services/core/java/com/android/server/display/DisplayPowerController.java
-index 672b47a40ecae..864553a4f6aff 100644
+index 21310c223bfb2..d03dbe33f46eb 100644
 --- a/services/core/java/com/android/server/display/DisplayPowerController.java
 +++ b/services/core/java/com/android/server/display/DisplayPowerController.java
 @@ -443,6 +443,8 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
@@ -4306,7 +4442,7 @@ index 672b47a40ecae..864553a4f6aff 100644
  
      // Screen-off animation style, see Settings.System.SCREEN_OFF_ANIMATION.
      // Must only be accessed on the handler thread.
-@@ -1105,6 +1107,10 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+@@ -1109,6 +1111,10 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
          setAnimatorConfig(mAutomaticBrightnessController != null
                  && mAutomaticBrightnessController.isInIdleMode());
          mScreenBrightnessRampAnimator.setListener(mRampAnimatorListener);
@@ -4317,7 +4453,7 @@ index 672b47a40ecae..864553a4f6aff 100644
  
          noteScreenState(mPowerState.getScreenState(), Display.STATE_REASON_DEFAULT_POLICY);
          noteScreenBrightness(mPowerState.getScreenBrightness());
-@@ -1154,9 +1160,14 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+@@ -1158,9 +1164,14 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
  
      private void setUpAutoBrightness(Context context, Handler handler) {
          mUseSoftwareAutoBrightnessConfig = mDisplayDeviceConfig.isAutoBrightnessAvailable();
@@ -4332,7 +4468,7 @@ index 672b47a40ecae..864553a4f6aff 100644
              mAutomaticBrightnessController = null;
              mDisplayBrightnessController.resetAutoBrightness();
              return;
-@@ -1211,6 +1222,9 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+@@ -1215,6 +1226,9 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
          if (mAutomaticBrightnessController != null) {
              userLux = mAutomaticBrightnessController.getUserLux();
              userNits = mAutomaticBrightnessController.getUserNits();
@@ -4342,7 +4478,7 @@ index 672b47a40ecae..864553a4f6aff 100644
          }
  
          if (defaultModeBrightnessMapper != null) {
-@@ -1273,6 +1287,14 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+@@ -1277,6 +1291,14 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
                      screenBrightnessThresholdsIdle, mContext, mBrightnessRangeController,
                      mBrightnessClamperController, mDisplayDeviceConfig.getAmbientHorizonShort(),
                      mDisplayDeviceConfig.getAmbientHorizonLong(), userLux, userNits, mFlags);
@@ -4357,7 +4493,7 @@ index 672b47a40ecae..864553a4f6aff 100644
              mDisplayBrightnessController.setUpAutoBrightness(
                      mAutomaticBrightnessController, mSensorManager, mDisplayDeviceConfig, mHandler,
                      defaultModeBrightnessMapper, mIsEnabled, mLeadDisplayId);
-@@ -1280,6 +1302,25 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+@@ -1284,6 +1306,25 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
                      new RingBuffer<>(BrightnessEvent.class, RINGBUFFER_MAX);
          } else {
              mUseSoftwareAutoBrightnessConfig = false;
@@ -4383,7 +4519,7 @@ index 672b47a40ecae..864553a4f6aff 100644
          }
      }
  
-@@ -1474,6 +1515,10 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+@@ -1478,6 +1519,10 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
              initialize(readyToUpdateDisplayState() ? state : Display.STATE_UNKNOWN);
          }
  
@@ -4394,7 +4530,7 @@ index 672b47a40ecae..864553a4f6aff 100644
          // Animate the screen state change unless already animating.
          // The transition may be deferred, so after this point we will use the
          // actual state instead of the desired one.
-@@ -1685,7 +1730,8 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+@@ -1689,7 +1734,8 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
                      && (animateValue != currentBrightness
                      || sdrAnimateValue != currentSdrBrightness)) {
                  boolean skipAnimation = initialRampSkip || hasBrightnessBuckets
@@ -4404,7 +4540,7 @@ index 672b47a40ecae..864553a4f6aff 100644
                  final boolean isHdrOnlyChange = BrightnessSynchronizer.floatEquals(
                          sdrAnimateValue, currentSdrBrightness);
                  if (mFlags.isFastHdrTransitionsEnabled() && !skipAnimation && isHdrOnlyChange) {
-@@ -1697,6 +1743,22 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+@@ -1701,6 +1747,22 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
                      // display configuration. For now just do the fast animation
                      slowChange = false;
                  }
@@ -4427,7 +4563,7 @@ index 672b47a40ecae..864553a4f6aff 100644
                  if (skipAnimation) {
                      animateScreenBrightness(animateValue, sdrAnimateValue,
                              SCREEN_ANIMATION_RATE_MINIMUM);
-@@ -2297,6 +2359,41 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+@@ -2301,6 +2363,41 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
                  mBrightnessRangeController.getCurrentBrightnessMax());
      }
  
@@ -4469,7 +4605,7 @@ index 672b47a40ecae..864553a4f6aff 100644
      private void animateScreenBrightness(float target, float sdrTarget, float rate) {
          animateScreenBrightness(target, sdrTarget, rate, /* ignoreAnimationLimits = */false);
      }
-@@ -2309,8 +2406,12 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+@@ -2313,8 +2410,12 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
          }
          float luxDelta = mAutomaticBrightnessController == null ? INVALID_LUX
                  : mAutomaticBrightnessController.getLuxDelta();

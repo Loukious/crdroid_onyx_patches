@@ -672,7 +672,7 @@ index 84f0b783996cc..2f5a4b40a636b 100644
              brightnessMirrorShowingInteractorLazy.get().setMirrorShowing(dragging)
          }
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
-index 8ed96874e06b1..ad58b85517be5 100644
+index 4a12cec8eb822..e1b290b7264df 100644
 --- a/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
 +++ b/packages/SystemUI/src/com/android/systemui/qs/composefragment/QSFragmentCompose.kt
 @@ -39,6 +39,8 @@ import androidx.annotation.VisibleForTesting
@@ -682,18 +682,18 @@ index 8ed96874e06b1..ad58b85517be5 100644
 +import androidx.compose.foundation.gestures.awaitEachGesture
 +import androidx.compose.foundation.gestures.awaitFirstDown
  import androidx.compose.foundation.isSystemInDarkTheme
+ import androidx.compose.foundation.layout.Arrangement
  import androidx.compose.foundation.layout.Arrangement.spacedBy
- import androidx.compose.foundation.layout.Box
-@@ -72,6 +74,8 @@ import androidx.compose.ui.Alignment
- import androidx.compose.ui.Modifier
- import androidx.compose.ui.graphics.Color
+@@ -76,6 +78,8 @@ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.drawscope.clipRect
+ import androidx.compose.ui.graphics.drawscope.translate
  import androidx.compose.ui.graphics.graphicsLayer
 +import androidx.compose.ui.input.pointer.PointerEventPass
 +import androidx.compose.ui.input.pointer.pointerInput
  import androidx.compose.ui.layout.approachLayout
  import androidx.compose.ui.layout.layout
- import androidx.compose.ui.layout.onLayoutRectChanged
-@@ -113,7 +117,6 @@ import com.android.compose.animation.scene.content.state.TransitionState
+ import androidx.compose.ui.layout.onGloballyPositioned
+@@ -120,7 +124,6 @@ import com.android.compose.animation.scene.content.state.TransitionState
  import com.android.compose.animation.scene.rememberMutableSceneTransitionLayoutState
  import com.android.compose.animation.scene.transitions
  import com.android.compose.gesture.effect.rememberColorOSOverscrollEffectFactory
@@ -701,7 +701,7 @@ index 8ed96874e06b1..ad58b85517be5 100644
  import com.android.compose.modifiers.height
  import com.android.compose.modifiers.padding
  import com.android.compose.modifiers.thenIf
-@@ -383,11 +386,11 @@ constructor(
+@@ -451,11 +454,11 @@ constructor(
                                      )
                                  }
                              }
@@ -715,10 +715,10 @@ index 8ed96874e06b1..ad58b85517be5 100644
 +                            .brightnessMirrorGestureGate(viewModel) {
 +                                viewModel.shouldBlockTouchesForBrightnessMirror
 +                            }
+                             .switchArc()
                  ) {
-                     // The glass behind the whole shade in the ColorOS style, in place of the
-                     // color of the scrim (see ScrimController). It follows the shade, not the
-@@ -1431,6 +1434,22 @@ object SceneKeys {
+                     CollapsableQuickSettingsSTL()
+@@ -1857,6 +1860,22 @@ object SceneKeys {
          }
  }
  
