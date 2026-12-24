@@ -273,11 +273,10 @@ emit_upstream_fix() {
     fi
 }
 
-PROJECTS="bionic build/release device/xiaomi/onyx external/iw frameworks/base frameworks/opt/telephony hardware/xiaomi kernel/xiaomi/sm8735 lineage-sdk system/vold system/security
+PROJECTS="bionic build/make build/release device/xiaomi/onyx external/iw frameworks/base frameworks/native frameworks/opt/telephony hardware/xiaomi kernel/xiaomi/sm8735 lineage-sdk system/vold system/security
 packages/apps/Settings packages/apps/Updater packages/apps/Evolver
 packages/modules/adb packages/modules/Bluetooth
-vendor/gms vendor/lineage vendor/qcom/opensource/interfaces
-vendor/unbundled_google/packages/SystemUIGoogle"
+vendor/gms vendor/lineage vendor/qcom/opensource/interfaces"
 
 cleanup() {
     for p in $PROJECTS; do
@@ -670,12 +669,6 @@ emit packages/apps/Evolver 0001-gesture-navbar-space-ui.patch \
 # LOCAL_OVERRIDES_PACKAGES := Dialer, so simply omitting GoogleDialer from the
 # product package list lets the platform Dialer remain installed.
 emit vendor/gms 0001-keep-aosp-dialer.patch gms_full.mk
-
-emit vendor/unbundled_google/packages/SystemUIGoogle \
-    0001-separate-now-playing-from-keyguard-indications.patch \
-    src/com/google/android/systemui/keyguard/ui/sections/DefaultAmbientIndicationAreaSection.kt \
-    res/values/custom_dimens.xml \
-    res/values/custom_ids.xml
 
 # Radio SHA1 digests are recalculated by ci/refresh-radio-sha1s.py AFTER
 # staging the actual firmware images in apply.sh. A static Android.mk patch

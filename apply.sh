@@ -112,7 +112,6 @@ declare -A PROJECT=(
     [vendor_gms]="vendor/gms"
     [vendor_lineage]="vendor/lineage"
     [vendor_qcom_opensource_interfaces]="vendor/qcom/opensource/interfaces"
-    [vendor_unbundled_google_packages_SystemUIGoogle]="vendor/unbundled_google/packages/SystemUIGoogle"
     [vendor_xiaomi_onyx]="vendor/xiaomi/onyx"
 )
 

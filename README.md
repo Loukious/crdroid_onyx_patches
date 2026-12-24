@@ -57,10 +57,10 @@ requires a rebuilt SystemUI; it is separate from the installed KernelSU trial.
 
 **Smartspace calendar and Now Playing** — the retained GMS prebuilt and
 [calendar helper](tools/onyx-smartspace-fix/README.md) correct event timing in
-Android System Intelligence. The SystemUIGoogle patch gives Now Playing its own
-row above charging/fingerprint indications. These existing local ROM edits are
-recorded here for reproducible builds, alongside the [Mosey native provider and
-boot helper](tools/onyx-mosey-gms-ksu/README.md).
+Android System Intelligence. Evolution X's SystemUIGoogle places Now Playing
+above the charging and fingerprint indications on Onyx. The patch set also
+carries the [Mosey native provider and boot helper](tools/onyx-mosey-gms-ksu/README.md).
+[SystemUIGoogle PR #1](https://github.com/Evolution-X/vendor_packages_SystemUIGoogle/pull/1)
 
 **Gesture navigation space** — an extra settable inset below the gesture pill.
 `frameworks/base` (`Settings.java`, `DisplayPolicy.java`) plus a UI half that is
@@ -511,8 +511,8 @@ retained from newer remote commits. `ci/refresh-radio-sha1s.py` now replaces
 obsolete static SHA1s based on the actual staged firmware and must continue to
 run **after** overlaying the hybrid G303/CN305 radio images.
 
-Two obsolete patches are archived under `retired/` (NFC teardown and static
-firmware SHA1). The generator no longer resurrects them.
+The NFC teardown fix, Now Playing placement fix and static firmware SHA1 patch
+are archived under `retired/` and excluded from patch generation.
 
 ## Manifest-synced Onyx 6.18 source builds
 
