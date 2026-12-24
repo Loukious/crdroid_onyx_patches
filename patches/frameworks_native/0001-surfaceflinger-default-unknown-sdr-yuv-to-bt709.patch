@@ -1,0 +1,124 @@
+diff --git a/services/surfaceflinger/FrontEnd/LayerSnapshot.cpp b/services/surfaceflinger/FrontEnd/LayerSnapshot.cpp
+index 8fceaa0..be5ca6a 100644
+--- a/services/surfaceflinger/FrontEnd/LayerSnapshot.cpp
++++ b/services/surfaceflinger/FrontEnd/LayerSnapshot.cpp
+@@ -429,8 +429,12 @@ void LayerSnapshot::merge(const RequestedLayerState& requested, bool forceUpdate
+     if (forceUpdate || requested.what & layer_state_t::eTransformToDisplayInverseChanged) {
+         geomBufferUsesDisplayInverseTransform = requested.transformToDisplayInverse;
+     }
+-    if (forceUpdate || requested.what & layer_state_t::eDataspaceChanged) {
+-        dataspace = Layer::translateDataspace(requested.dataspace);
++    if (forceUpdate ||
++        requested.what & (layer_state_t::eDataspaceChanged | layer_state_t::eBufferChanged)) {
++        const PixelFormat pixelFormat = requested.externalTexture
++                ? requested.externalTexture->getPixelFormat()
++                : PIXEL_FORMAT_NONE;
++        dataspace = Layer::translateDataspace(requested.dataspace, pixelFormat);
+     }
+     if (forceUpdate || requested.what & layer_state_t::eExtendedRangeBrightnessChanged) {
+         currentHdrSdrRatio = requested.currentHdrSdrRatio;
+diff --git a/services/surfaceflinger/Layer.cpp b/services/surfaceflinger/Layer.cpp
+index 38b7c43..e9846b4 100644
+--- a/services/surfaceflinger/Layer.cpp
++++ b/services/surfaceflinger/Layer.cpp
+@@ -1323,7 +1323,7 @@ void Layer::gatherBufferInfo() {
+     mBufferInfo.mFenceTime = std::make_shared<FenceTime>(mDrawingState.acquireFence);
+     mBufferInfo.mTransform = mDrawingState.bufferTransform;
+     auto lastDataspace = mBufferInfo.mDataspace;
+-    mBufferInfo.mDataspace = translateDataspace(mDrawingState.dataspace);
++    mBufferInfo.mDataspace = translateDataspace(mDrawingState.dataspace, mBufferInfo.mPixelFormat);
+     if (mBufferInfo.mBuffer != nullptr) {
+         auto& mapper = GraphicBufferMapper::get();
+         // TODO: We should measure if it's faster to do a blind write if we're on newer api levels
+@@ -1569,12 +1569,33 @@ bool Layer::getTransformToDisplayInverse() const {
+     return mBufferInfo.mTransformToDisplayInverse;
+ }
+ 
+-ui::Dataspace Layer::translateDataspace(ui::Dataspace dataspace) {
++namespace {
++
++bool isSdr8BitYuvFormat(PixelFormat pixelFormat) {
++    switch (pixelFormat) {
++        case HAL_PIXEL_FORMAT_YV12:
++        case HAL_PIXEL_FORMAT_YCRCB_420_SP:
++        case HAL_PIXEL_FORMAT_YCBCR_420_888:
++        case HAL_PIXEL_FORMAT_YCBCR_422_SP:
++        case HAL_PIXEL_FORMAT_YCBCR_422_I:
++            return true;
++        default:
++            return false;
++    }
++}
++
++} // namespace
++
++ui::Dataspace Layer::translateDataspace(ui::Dataspace dataspace, PixelFormat pixelFormat) {
+     ui::Dataspace updatedDataspace = dataspace;
+     // translate legacy dataspaces to modern dataspaces
+     switch (dataspace) {
+-        // Treat unknown dataspaces as V0_sRGB
++        // Treat unknown dataspaces as V0_BT709 (limited range) for 8-bit SDR YUV buffers,
++        // and V0_sRGB otherwise.
+         case ui::Dataspace::UNKNOWN:
++            updatedDataspace = isSdr8BitYuvFormat(pixelFormat) ? ui::Dataspace::V0_BT709
++                                                               : ui::Dataspace::V0_SRGB;
++            break;
+         case ui::Dataspace::SRGB:
+             updatedDataspace = ui::Dataspace::V0_SRGB;
+             break;
+diff --git a/services/surfaceflinger/Layer.h b/services/surfaceflinger/Layer.h
+index 90b5538..5a4a944 100644
+--- a/services/surfaceflinger/Layer.h
++++ b/services/surfaceflinger/Layer.h
+@@ -210,7 +210,8 @@ public:
+     Rect getCrop(const Layer::State& s) const { return Rect(s.crop); }
+ 
+     // from graphics API
+-    static ui::Dataspace translateDataspace(ui::Dataspace dataspace);
++    static ui::Dataspace translateDataspace(ui::Dataspace dataspace,
++                                            PixelFormat pixelFormat = PIXEL_FORMAT_NONE);
+     uint64_t mPreviousFrameNumber = 0;
+ 
+     void onCompositionPresented(const DisplayDevice*,
+diff --git a/services/surfaceflinger/tests/unittests/LayerSnapshotTest.cpp b/services/surfaceflinger/tests/unittests/LayerSnapshotTest.cpp
+index 9464917..6da3832 100644
+--- a/services/surfaceflinger/tests/unittests/LayerSnapshotTest.cpp
++++ b/services/surfaceflinger/tests/unittests/LayerSnapshotTest.cpp
+@@ -997,6 +997,37 @@ TEST_F(LayerSnapshotTest, translateDataspace) {
+     EXPECT_EQ(getSnapshot({.id = 1})->dataspace, ui::Dataspace::V0_SRGB);
+ }
+ 
++TEST_F(LayerSnapshotTest, translateDataspaceUnknownSdrYuvDefaultsToBt709) {
++    setDataspace(1, ui::Dataspace::UNKNOWN);
++    setBuffer(1,
++              std::make_shared<renderengine::mock::FakeExternalTexture>(
++                      1U /*width*/, 1U /*height*/, 1ULL /*bufferId*/, HAL_PIXEL_FORMAT_YV12,
++                      0ULL /*usage*/));
++    UPDATE_AND_VERIFY(mSnapshotBuilder, STARTING_ZORDER);
++    EXPECT_EQ(getSnapshot({.id = 1})->dataspace, ui::Dataspace::V0_BT709);
++
++    // Explicit dataspaces must be preserved on YUV buffers.
++    setDataspace(1, ui::Dataspace::V0_JFIF);
++    UPDATE_AND_VERIFY(mSnapshotBuilder, STARTING_ZORDER);
++    EXPECT_EQ(getSnapshot({.id = 1})->dataspace, ui::Dataspace::V0_JFIF);
++
++    setDataspace(1, ui::Dataspace::BT2020_PQ);
++    UPDATE_AND_VERIFY(mSnapshotBuilder, STARTING_ZORDER);
++    EXPECT_EQ(getSnapshot({.id = 1})->dataspace, ui::Dataspace::BT2020_PQ);
++
++    // Switching back to UNKNOWN on an RGB buffer re-translates to V0_SRGB on buffer update.
++    setDataspace(1, ui::Dataspace::UNKNOWN);
++    UPDATE_AND_VERIFY(mSnapshotBuilder, STARTING_ZORDER);
++    EXPECT_EQ(getSnapshot({.id = 1})->dataspace, ui::Dataspace::V0_BT709);
++
++    setBuffer(1,
++              std::make_shared<renderengine::mock::FakeExternalTexture>(
++                      1U /*width*/, 1U /*height*/, 2ULL /*bufferId*/, HAL_PIXEL_FORMAT_RGBA_8888,
++                      0ULL /*usage*/));
++    UPDATE_AND_VERIFY(mSnapshotBuilder, STARTING_ZORDER);
++    EXPECT_EQ(getSnapshot({.id = 1})->dataspace, ui::Dataspace::V0_SRGB);
++}
++
+ // This test is similar to "frameRate" test case but checks that the setFrameRateCategory API
+ // interaction also works correctly with the setFrameRate API within SF frontend.
+ TEST_F(LayerSnapshotTest, frameRateWithCategory) {

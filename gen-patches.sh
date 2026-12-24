@@ -309,6 +309,13 @@ emit_upstream_fix frameworks/base 0011-trickystore-current-user-identity.patch \
 # ---------------------------------------------------------------- external/iw
 emit external/iw 0001-vendor-nested-data-option.patch vendor.c
 
+# ---------------------------------------------------------- frameworks/native
+emit frameworks/native 0001-surfaceflinger-default-unknown-sdr-yuv-to-bt709.patch \
+    services/surfaceflinger/Layer.h \
+    services/surfaceflinger/Layer.cpp \
+    services/surfaceflinger/FrontEnd/LayerSnapshot.cpp \
+    services/surfaceflinger/tests/unittests/LayerSnapshotTest.cpp
+
 # -------------------------------------------------- frameworks/opt/telephony
 emit frameworks/opt/telephony 0001-apply-lte-ca-override-before-state-comparison.patch \
     src/java/com/android/internal/telephony/ServiceStateTracker.java \

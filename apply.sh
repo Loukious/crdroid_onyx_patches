@@ -92,6 +92,7 @@ declare -A PROJECT=(
     [device_qcom_sepolicy_vndr_sm8750]="device/qcom/sepolicy_vndr/sm8750"
     [external_iw]="external/iw"
     [frameworks_base]="frameworks/base"
+    [frameworks_native]="frameworks/native"
     [frameworks_opt_telephony]="frameworks/opt/telephony"
     [hardware_nxp_nfc]="hardware/nxp/nfc"
     [hardware_qcom-caf_sm8750_audio_primary-hal]="hardware/qcom-caf/sm8750/audio/primary-hal"
@@ -173,7 +174,7 @@ apply_patches() {
                 frameworks_base/0012-fix-notification-blur-inflation-thread.patch|\
                 frameworks_base/0013-fix-wifi-data-usage-query.patch|\
                 frameworks_base/0014-pool-notification-history-strings.patch|\
-                vendor_unbundled_google_packages_SystemUIGoogle/0001-separate-now-playing-from-keyguard-indications.patch|\
+                frameworks_native/0001-surfaceflinger-default-unknown-sdr-yuv-to-bt709.patch|\
                 frameworks_opt_telephony/0001-apply-lte-ca-override-before-state-comparison.patch|\
                 device_xiaomi_onyx/0022-label-radio-customized-region-property.patch|\
                 packages_apps_Settings/0002-secure-spaces-management.patch|\
