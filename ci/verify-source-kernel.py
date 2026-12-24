@@ -121,8 +121,20 @@ def verify(rom, payload):
         data = ramdisk.read_bytes()
         if not data.startswith(b'07070'):
             data = run(host / 'lz4', '-dc', ramdisk)
+        recovery_entries = cpio.cpio_entries(data)
+        orangefox = rom / 'device/xiaomi/onyx/recovery/orangefox.cpio.lz4'
+        if orangefox.is_file():
+            binaries = ('system/bin/recovery', 'system/bin/twrp')
+            base_binaries = {name: contents for name, (_, contents, _) in
+                             cpio.cpio_entries(run(host / 'lz4', '-dc', orangefox)).items()
+                             if name in binaries}
+            for name in binaries:
+                packed = recovery_entries.get(name)
+                if packed is None or packed[1] != base_binaries.get(name):
+                    raise ValueError('Shipped recovery is missing the staged OrangeFox binary: ' + name)
+            print('recovery: OrangeFox binaries match the staged release')
         recovery_modules = {}
-        for name, (_, contents, _) in cpio.cpio_entries(data).items():
+        for name, (_, contents, _) in recovery_entries.items():
             if name.endswith('.ko'):
                 short = Path(name).name
                 if short in recovery_modules:

@@ -562,13 +562,22 @@ emit packages/modules/Bluetooth 0002-declare-profile-attributions.patch \
 
 emit vendor/qcom/opensource/interfaces 0001-lhdc-aidl.patch .
 
+emit build/make 0001-assemble-prebuilt-recovery-ramdisk.patch \
+    core/Makefile tools/releasetools/Android.bp tools/releasetools/common.py \
+    tools/releasetools/recovery_ramdisk.py
+
 # Only the new flag file. The modified a2dp_lhdc_api_flag_values.textproto is a
 # whitespace-only reindent (verified with `git diff -w`) and is dropped.
 emit build/release 0001-lhdc-aconfig-flag.patch \
     aconfig/bp4a/com.android.bluetooth.flags/lhdc_codec_support_flag_values.textproto
 
 # --------------------------------------------------------------- device/xiaomi/onyx
+FILTER=(--drop 'BOARD_RECOVERY_RAMDISK_BASE')
 emit device/xiaomi/onyx 0001-vendor-extra-kernel-hook.patch BoardConfig.mk
+FILTER=()
+emit_context_hunks device/xiaomi/onyx 0026-orangefox-recovery.patch \
+    'BOARD_RECOVERY_RAMDISK_BASE' BoardConfig.mk
+APPEND=1 emit device/xiaomi/onyx 0026-orangefox-recovery.patch recovery/.gitignore
 
 # device.mk also carries the separately curated NXP/libperfmgr namespace patch
 # (0002). Keep only the release-config hunk here so regeneration can never fold
