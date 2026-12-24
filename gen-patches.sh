@@ -129,10 +129,55 @@ emit_committed() {
             ;;
     esac
     HEADEND=0
-    emit "$@"
+    case "$proj/$2" in
+        frameworks/base/0005-secure-space-credential-router.patch)
+            emit_amended_committed "$HERE/tools/secure-space-owner-policy.patch" "$@" ;;
+        frameworks/base/0010-secure-space-fingerprint-routing.patch)
+            emit_amended_committed "$HERE/tools/secure-space-fingerprint-removal.patch" "$@" ;;
+        *) emit "$@" ;;
+    esac
     BASE="$saved_base"
     END="$saved_end"
     HEADEND="$saved_headend"
+}
+
+# Keep the audited feature commits immutable while incorporating a reviewed
+# follow-up into the same patch. Amending the original patch preserves reverse
+# application checks; a later patch changing its hunks would break idempotency.
+# Only the temporary index reads END and receives the saved amendment. Neither
+# the current source checkout nor its real index contributes to this output.
+emit_amended_committed() {
+    local amendment="$1" proj="$2" name="$3"; shift 3
+    local dir="$OUT/patches/${proj//\//_}"
+    local target="$dir/$name" index generated
+
+    [ -f "$amendment" ] || die "$proj: missing committed amendment '$amendment'"
+    [ -n "$BASE" ] && [ -n "$END" ] \
+        || die "$proj: committed amendments require pinned base/end snapshots"
+    [ -z "$CTX" ] && [ "${#FILTER[@]}" = 0 ] && [ "$APPEND" = 0 ] \
+        || die "$proj: committed amendment cannot use diff filters or append mode"
+    git -C "$ROM/$proj" rev-parse --verify -q "$BASE" >/dev/null \
+        || die "$proj: base ref '$BASE' does not resolve"
+    git -C "$ROM/$proj" rev-parse --verify -q "$END" >/dev/null \
+        || die "$proj: end ref '$END' does not resolve"
+    git -C "$ROM/$proj" merge-base --is-ancestor "$BASE" "$END" \
+        || die "$proj: '$BASE' is not an ancestor of '$END'"
+
+    mkdir -p "$dir"
+    index="$(mktemp)"
+    generated="$(mktemp "$dir/.$name.XXXXXX")"
+    rm -f "$index"
+    (
+        trap 'rm -f "$index" "$generated"' EXIT
+        GIT_INDEX_FILE="$index" git -C "$ROM/$proj" read-tree "$END"
+        GIT_INDEX_FILE="$index" git -C "$ROM/$proj" apply --cached "$amendment"
+        GIT_INDEX_FILE="$index" git -C "$ROM/$proj" diff --cached \
+            --no-color --no-renames --binary "$BASE" -- "$@" > "$generated"
+        [ -s "$generated" ] \
+            || die "$proj: amended patch $name came out EMPTY (pathspec: $*)"
+        mv "$generated" "$target"
+    )
+    printf '  %-42s %6d lines\n' "${proj//\//_}/$name" "$(wc -l < "$target")"
 }
 
 # emit_selected_hunks <project> <patchname> <keep-regex> <pathspec...>
@@ -598,6 +643,13 @@ emit packages/apps/Settings 0001-gesture-navbar-space-ui.patch \
 emit packages/apps/Settings 0003-battery-backup-null-metadata.patch \
     src/com/android/settings/fuelgauge/BatterySettingsStorage.java \
     tests/robotests/src/com/android/settings/fuelgauge/BatterySettingsStorageTest.java
+
+emit_context_hunks packages/apps/Settings 0004-handle-screen-lock-removal-failure.patch \
+    'SettingsCredentialRemovalRoboTests|lock_credential_removal_(failed|pin_required|duress_required)' \
+    tests/robotests/Android.bp res/values/strings.xml
+APPEND=1 emit packages/apps/Settings 0004-handle-screen-lock-removal-failure.patch \
+    src/com/android/settings/password/ChooseLockGeneric.java \
+    tests/robotests/credentialremoval
 
 emit packages/apps/Updater 0001-self-hosted-ota-url.patch \
     app/src/main/res/values/strings.xml

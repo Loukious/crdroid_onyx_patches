@@ -538,7 +538,7 @@ index 1fc7c70de8fb0..75757c40f8c67 100644
          mSensorReceiver = sensorReceiver;
          mFaceServiceReceiver = null;
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java
-index 29c12675361ad..51405a4e0234a 100644
+index 29c12675361ad..c9417e562c0df 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java
 @@ -31,6 +31,7 @@ import static android.hardware.fingerprint.FingerprintSensorConfigurations.getIF
@@ -670,7 +670,35 @@ index 29c12675361ad..51405a4e0234a 100644
                      // If this happens, something in KeyguardUpdateMonitor is wrong.
                      // SafetyNet for b/79776455
                      EventLog.writeEvent(0x534e4554, "79776455");
-@@ -1170,6 +1255,9 @@ public class FingerprintService extends SystemService {
+@@ -603,15 +688,26 @@ public class FingerprintService extends SystemService {
+ 
+             final FingerprintServiceReceiver internalReceiver = new FingerprintServiceReceiver() {
+                 int sensorsFinishedRemoving = 0;
++                boolean finished = false;
+                 final int numSensors = getSensorPropertiesInternal(
+                         getContext().getOpPackageName()).size();
+                 @Override
+-                public void onRemoved(Fingerprint fp, int remaining) throws RemoteException {
++                public synchronized void onError(int error, int vendorCode) throws RemoteException {
++                    if (finished) return;
++                    finished = true;
++                    receiver.onError(error, vendorCode);
++                }
++
++                @Override
++                public synchronized void onRemoved(Fingerprint fp, int remaining)
++                        throws RemoteException {
++                    if (finished) return;
+                     if (remaining == 0) {
+                         sensorsFinishedRemoving++;
+                         Slog.d(TAG, "sensorsFinishedRemoving: " + sensorsFinishedRemoving
+                                 + ", numSensors: " + numSensors);
+                         if (sensorsFinishedRemoving == numSensors) {
++                            finished = true;
+                             receiver.onRemoved(null, 0 /* remaining */);
+                         }
+                     }
+@@ -1170,6 +1266,9 @@ public class FingerprintService extends SystemService {
              int uid,
              int pid,
              int userId) {
@@ -1515,7 +1543,7 @@ index bc02897ef5c4d..524fb0713e54a 100644
  
      @Override
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintRemovalClient.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintRemovalClient.java
-index c6b955acbb8e1..d13cb7bc0d023 100644
+index c6b955acbb8e1..0d099a6cc6cfd 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintRemovalClient.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintRemovalClient.java
 @@ -19,6 +19,8 @@ package com.android.server.biometrics.sensors.fingerprint.aidl;
@@ -1535,7 +1563,7 @@ index c6b955acbb8e1..d13cb7bc0d023 100644
  
      public FingerprintRemovalClient(@NonNull Context context,
              @NonNull Supplier<AidlSession> lazyDaemon, @NonNull IBinder token,
-@@ -50,11 +53,31 @@ public class FingerprintRemovalClient extends RemovalClient<Fingerprint, AidlSes
+@@ -50,11 +53,33 @@ public class FingerprintRemovalClient extends RemovalClient<Fingerprint, AidlSes
              @NonNull Map<Integer, Long> authenticatorIds, int reason) {
          super(context, lazyDaemon, token, listener, userId, owner, utils, sensorId,
                  logger, biometricContext, authenticatorIds, reason);
@@ -1554,7 +1582,9 @@ index c6b955acbb8e1..d13cb7bc0d023 100644
 +            boolean cleanup = mRemovalReason == android.hardware.biometrics.BiometricsProtoEnums
 +                    .UNENROLL_REASON_DANGLING_HAL;
 +            for (int id : mBiometricIds) {
-+                boolean allowed = id > 0 && (cleanup
++                // Native template IDs are opaque uint32 values. The high bit is valid;
++                // only zero is the HAL sentinel, even though Java represents the ID as int.
++                boolean allowed = id != 0 && (cleanup
 +                        ? SecureSpaceFingerprintPool.allTemplates(getContext(), getSensorId())
 +                                .stream().noneMatch(f -> f.getBiometricId() == id)
 +                        : SecureSpaceFingerprintPool.ownsUniqueTemplate(getContext(),
@@ -1568,7 +1598,7 @@ index c6b955acbb8e1..d13cb7bc0d023 100644
          try {
              getFreshDaemon().getSession().removeEnrollments(mBiometricIds);
          } catch (RemoteException e) {
-@@ -62,4 +85,16 @@ public class FingerprintRemovalClient extends RemovalClient<Fingerprint, AidlSes
+@@ -62,4 +87,16 @@ public class FingerprintRemovalClient extends RemovalClient<Fingerprint, AidlSes
              mCallback.onClientFinished(this, false /* success */);
          }
      }

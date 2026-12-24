@@ -196,6 +196,15 @@ fails. Device patch `0031` and vendor patch `0005` add the entries, the library
 ships in the firmware overlay, and `ci/verify-images.sh` checks that it landed.
 A working engine also lets QCC register with `qcc.qualcomm.com`, as on stock.
 
+**Owner screen lock and Secure Spaces** — framework patch `0005` permits the
+personal owner to use None, Swipe, or Pattern while retaining each Secure Space's
+independent PIN/password and data. Space entry remains unavailable until the
+owner restores a PIN/password. Configured duress credentials still require an
+owner PIN/password. Settings patch `0004` handles rejected or unsuccessful
+removal without crashing or reporting success. The reviewed policy amendment
+in `tools/secure-space-owner-policy.patch` is applied to the pinned feature
+snapshot during generation; the audited source ranges remain unchanged.
+
 ## Layout
 
 The Secure Spaces work in `custom-rom` adds framework patches
@@ -262,6 +271,7 @@ patches/packages_apps_Evolver/                0001-gesture-navbar-space-ui
 patches/packages_apps_Settings/               0001-gesture-navbar-space-ui
                                               0002-secure-spaces-management
                                               0003-battery-backup-null-metadata
+                                              0004-handle-screen-lock-removal-failure
 patches/packages_apps_Updater/                0001-self-hosted-ota-url
 patches/packages_modules_adb/                 0001-fix-functionfs-os-descriptor-bcd-version
 patches/packages_modules_Bluetooth/           0001-lhdc-v5-qti-offload

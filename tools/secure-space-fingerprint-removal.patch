@@ -1,0 +1,47 @@
+diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java
+index 51405a4e0234a..c9417e562c0df 100644
+--- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java
++++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java
+@@ -688,15 +688,26 @@ public class FingerprintService extends SystemService {
+ 
+             final FingerprintServiceReceiver internalReceiver = new FingerprintServiceReceiver() {
+                 int sensorsFinishedRemoving = 0;
++                boolean finished = false;
+                 final int numSensors = getSensorPropertiesInternal(
+                         getContext().getOpPackageName()).size();
+                 @Override
+-                public void onRemoved(Fingerprint fp, int remaining) throws RemoteException {
++                public synchronized void onError(int error, int vendorCode) throws RemoteException {
++                    if (finished) return;
++                    finished = true;
++                    receiver.onError(error, vendorCode);
++                }
++
++                @Override
++                public synchronized void onRemoved(Fingerprint fp, int remaining)
++                        throws RemoteException {
++                    if (finished) return;
+                     if (remaining == 0) {
+                         sensorsFinishedRemoving++;
+                         Slog.d(TAG, "sensorsFinishedRemoving: " + sensorsFinishedRemoving
+                                 + ", numSensors: " + numSensors);
+                         if (sensorsFinishedRemoving == numSensors) {
++                            finished = true;
+                             receiver.onRemoved(null, 0 /* remaining */);
+                         }
+                     }
+diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintRemovalClient.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintRemovalClient.java
+index d13cb7bc0d023..0d099a6cc6cfd 100644
+--- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintRemovalClient.java
++++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintRemovalClient.java
+@@ -67,7 +67,9 @@ public class FingerprintRemovalClient extends RemovalClient<Fingerprint, AidlSes
+             boolean cleanup = mRemovalReason == android.hardware.biometrics.BiometricsProtoEnums
+                     .UNENROLL_REASON_DANGLING_HAL;
+             for (int id : mBiometricIds) {
+-                boolean allowed = id > 0 && (cleanup
++                // Native template IDs are opaque uint32 values. The high bit is valid;
++                // only zero is the HAL sentinel, even though Java represents the ID as int.
++                boolean allowed = id != 0 && (cleanup
+                         ? SecureSpaceFingerprintPool.allTemplates(getContext(), getSensorId())
+                                 .stream().noneMatch(f -> f.getBiometricId() == id)
+                         : SecureSpaceFingerprintPool.ownsUniqueTemplate(getContext(),

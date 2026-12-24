@@ -1,0 +1,201 @@
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index f02efb9..896e122 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -15597,4 +15597,9 @@
+     <!-- Search keywords for Human interface device access setting -->
+     <string name="keywords_access_hid">hid, human, access, device</string>
+     <!-- Access HID end -->
++
++    <!-- Errors shown when removing the personal screen lock. -->
++    <string name="lock_credential_removal_failed">Couldn’t remove your screen lock. Your current screen lock is still set.</string>
++    <string name="lock_credential_removal_pin_required">A PIN or password is required for this screen lock.</string>
++    <string name="lock_credential_removal_duress_required">Remove your duress credentials in Security settings before removing your personal screen lock.</string>
+ </resources>
+diff --git a/tests/robotests/Android.bp b/tests/robotests/Android.bp
+index 4ebee9e..a3e72c3 100644
+--- a/tests/robotests/Android.bp
++++ b/tests/robotests/Android.bp
+@@ -125,6 +125,15 @@ android_robolectric_test {
+     strict_mode: false,
+ }
+ 
++android_robolectric_test {
++    name: "SettingsCredentialRemovalRoboTests",
++    srcs: ["credentialremoval/ChooseLockGenericCredentialRemovalTest.java"],
++    static_libs: ["mockito-robolectric-prebuilt"],
++    associates: ["Settings-core"],
++    instrumentation_for: "SettingsRoboTestStub",
++    strict_mode: false,
++}
++
+ java_library {
+     name: "DSAutoRotateSetting-testutils",
+     srcs: [
+diff --git a/src/com/android/settings/password/ChooseLockGeneric.java b/src/com/android/settings/password/ChooseLockGeneric.java
+index 1d7ae32..dfda561 100644
+--- a/src/com/android/settings/password/ChooseLockGeneric.java
++++ b/src/com/android/settings/password/ChooseLockGeneric.java
+@@ -977,8 +977,9 @@ public class ChooseLockGeneric extends SettingsActivity {
+                 if (mUserPassword != null) {
+                     // No need to call setLockCredential if the user currently doesn't
+                     // have a password
+-                    mLockPatternUtils.setLockCredential(
+-                            LockscreenCredential.createNone(), mUserPassword, mUserId);
++                    if (!clearLockCredential()) {
++                        return;
++                    }
+                 }
+                 mLockPatternUtils.setLockScreenDisabled(disabled, mUserId);
+                 getActivity().setResult(Activity.RESULT_OK);
+@@ -987,6 +988,33 @@ public class ChooseLockGeneric extends SettingsActivity {
+             }
+         }
+ 
++        @VisibleForTesting
++        boolean clearLockCredential() {
++            try (LockscreenCredential none = LockscreenCredential.createNone()) {
++                if (!mLockPatternUtils.setLockCredential(none, mUserPassword, mUserId)) {
++                    showLockCredentialRemovalError(R.string.lock_credential_removal_failed);
++                    return false;
++                }
++            } catch (IllegalArgumentException rejected) {
++                Log.w(TAG, "Screen lock removal was rejected by credential policy");
++                showLockCredentialRemovalError(
++                        "Duress credentials require an owner PIN or password".equals(
++                                rejected.getMessage())
++                                ? R.string.lock_credential_removal_duress_required
++                                : R.string.lock_credential_removal_pin_required);
++                return false;
++            }
++            return true;
++        }
++
++        @VisibleForTesting
++        void showLockCredentialRemovalError(@StringRes int message) {
++            new AlertDialog.Builder(getActivity())
++                    .setMessage(message)
++                    .setPositiveButton(android.R.string.ok, null)
++                    .show();
++        }
++
+         private Intent getIntentForUnlockMethod(int quality) {
+             Intent intent = null;
+             if (quality >= DevicePolicyManager.PASSWORD_QUALITY_MANAGED) {
+diff --git a/tests/robotests/credentialremoval/ChooseLockGenericCredentialRemovalTest.java b/tests/robotests/credentialremoval/ChooseLockGenericCredentialRemovalTest.java
+new file mode 100644
+index 0000000..9ceb151
+--- /dev/null
++++ b/tests/robotests/credentialremoval/ChooseLockGenericCredentialRemovalTest.java
+@@ -0,0 +1,111 @@
++/* Copyright (C) 2026 The Evolution X Project; SPDX-License-Identifier: Apache-2.0 */
++package com.android.settings.password;
++
++import static org.junit.Assert.assertEquals;
++import static org.junit.Assert.assertTrue;
++import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.ArgumentMatchers.anyBoolean;
++import static org.mockito.ArgumentMatchers.anyInt;
++import static org.mockito.ArgumentMatchers.eq;
++import static org.mockito.Mockito.never;
++import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.when;
++
++import android.app.admin.DevicePolicyManager;
++
++import com.android.internal.widget.LockPatternUtils;
++import com.android.internal.widget.LockscreenCredential;
++import com.android.settings.R;
++
++import org.junit.After;
++import org.junit.Before;
++import org.junit.Rule;
++import org.junit.Test;
++import org.junit.runner.RunWith;
++import org.mockito.Mock;
++import org.mockito.junit.MockitoJUnit;
++import org.mockito.junit.MockitoRule;
++import org.robolectric.RobolectricTestRunner;
++import org.robolectric.annotation.Config;
++import org.robolectric.util.ReflectionHelpers;
++
++/** Exercises removal failures without creating the Settings collapsing-toolbar activity. */
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk = 35)
++public class ChooseLockGenericCredentialRemovalTest {
++    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
++    @Mock private LockPatternUtils mLocks;
++    @Mock private ChooseLockGenericController mController;
++    private RemovalFragment mFragment;
++    private LockscreenCredential mOwnerPin;
++
++    private static final class RemovalFragment
++            extends ChooseLockGeneric.ChooseLockGenericFragment {
++        int errorMessage;
++
++        @Override
++        void showLockCredentialRemovalError(int message) {
++            errorMessage = message;
++        }
++    }
++
++    @Before
++    public void setUp() {
++        mOwnerPin = LockscreenCredential.createPin("1234");
++        mFragment = new RemovalFragment();
++        ReflectionHelpers.setField(mFragment, "mLockPatternUtils", mLocks);
++        ReflectionHelpers.setField(mFragment, "mController", mController);
++        ReflectionHelpers.setField(mFragment, "mPasswordConfirmed", true);
++        ReflectionHelpers.setField(mFragment, "mUserPassword", mOwnerPin);
++    }
++
++    @After
++    public void tearDown() {
++        mOwnerPin.zeroize();
++    }
++
++    @Test
++    public void rejectedRemoval_showsPolicyErrorWithoutDisablingLockScreen() {
++        when(mLocks.setLockCredential(any(), eq(mOwnerPin), eq(0)))
++                .thenThrow(new IllegalArgumentException(
++                        "Secure Space requires a PIN or password"));
++
++        mFragment.updateUnlockMethodAndFinish(
++                DevicePolicyManager.PASSWORD_QUALITY_UNSPECIFIED, true, false);
++
++        assertEquals(R.string.lock_credential_removal_pin_required, mFragment.errorMessage);
++        verify(mLocks, never()).setLockScreenDisabled(anyBoolean(), anyInt());
++    }
++
++    @Test
++    public void duressRemoval_showsHowToRemoveDuressWithoutDisablingLockScreen() {
++        when(mLocks.setLockCredential(any(), eq(mOwnerPin), eq(0)))
++                .thenThrow(new IllegalArgumentException(
++                        "Duress credentials require an owner PIN or password"));
++
++        mFragment.updateUnlockMethodAndFinish(
++                DevicePolicyManager.PASSWORD_QUALITY_UNSPECIFIED, true, false);
++
++        assertEquals(R.string.lock_credential_removal_duress_required, mFragment.errorMessage);
++        verify(mLocks, never()).setLockScreenDisabled(anyBoolean(), anyInt());
++    }
++
++    @Test
++    public void failedRemoval_doesNotDisableLockScreenOrContinueToSuccess() {
++        when(mLocks.setLockCredential(any(), eq(mOwnerPin), eq(0))).thenReturn(false);
++
++        mFragment.updateUnlockMethodAndFinish(
++                DevicePolicyManager.PASSWORD_QUALITY_UNSPECIFIED, false, false);
++
++        assertEquals(R.string.lock_credential_removal_failed, mFragment.errorMessage);
++        verify(mLocks, never()).setLockScreenDisabled(anyBoolean(), anyInt());
++    }
++
++    @Test
++    public void successfulRemoval_reportsSuccessWithoutAnError() {
++        when(mLocks.setLockCredential(any(), eq(mOwnerPin), eq(0))).thenReturn(true);
++
++        assertTrue(mFragment.clearLockCredential());
++        assertEquals(0, mFragment.errorMessage);
++    }
++}

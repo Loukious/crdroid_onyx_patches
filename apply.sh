@@ -178,6 +178,7 @@ apply_patches() {
                 frameworks_opt_telephony/0001-apply-lte-ca-override-before-state-comparison.patch|\
                 device_xiaomi_onyx/0022-label-radio-customized-region-property.patch|\
                 packages_apps_Settings/0002-secure-spaces-management.patch|\
+                packages_apps_Settings/0004-handle-screen-lock-removal-failure.patch|\
                 vendor_xiaomi_onyx/0005-add-qcc-dme-engine.patch|\
                 hardware_xiaomi/0001-fix-fingerprint-cancel-completion.patch|\
                 lineage-sdk/*|hardware_nxp_nfc/*|system_security/*|system_vold/*)
