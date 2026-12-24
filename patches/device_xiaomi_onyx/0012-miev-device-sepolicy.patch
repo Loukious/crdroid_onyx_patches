@@ -1,13 +1,19 @@
+The adjacent miev and migt device types share this hunk. Separate patches would
+change each other's context and make apply.sh fail when run again.
+
 diff --git a/sepolicy/vendor/device.te b/sepolicy/vendor/device.te
-index 06b984a..a1b2c3d 100644
+index 79ba4af..9d40102 100644
 --- a/sepolicy/vendor/device.te
 +++ b/sepolicy/vendor/device.te
-@@ -9,4 +9,7 @@ type vendor_displaylog_device, dev_type;
+@@ -8,5 +8,11 @@ type vendor_displaylog_device, dev_type;
  # Fingerprint
  type vendor_fingerprint_device, dev_type;
  
 +# Miev
 +type miev_device, dev_type;
++
++# Metis/Migt
++type migt_dev, dev_type;
 +
  # Touchfeature
  type touchfeature_device, dev_type;
