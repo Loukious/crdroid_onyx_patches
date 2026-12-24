@@ -159,7 +159,8 @@ class PatchApplication(unittest.TestCase):
 
     def apply(self, success=True):
         env = dict(os.environ, KONOHA_SOURCE_BUILD="0", SKIP_KERNEL="1",
-                   SKIP_WLAN="1", SKIP_FIRMWARE="1", SKIP_PATCHES="0")
+                   SKIP_WLAN="1", SKIP_FIRMWARE="1", SKIP_PATCHES="0",
+                   WITH_LINK_TO_PC="false")
         result = subprocess.run(["bash", str(self.patches / "apply.sh"), str(self.rom)],
                                 env=env, text=True, capture_output=True)
         if success:

@@ -18,6 +18,7 @@
 #        SKIP_KERNEL=1        don't fetch/stage the kernel Image
 #        SKIP_FIRMWARE=1      don't overlay the firmware blobs
 #        SKIP_WLAN=1          don't overlay the wlan driver
+#        WITH_LINK_TO_PC      apply vendor/microsoft/linktowindows integration (default: true)
 #        ONYX_ORANGEFOX_ZIP   local copy of the pinned OrangeFox ZIP
 #        GITHUB_TOKEN         used for the release API if the repo is private
 #
@@ -67,6 +68,7 @@ KERNEL_REPO="${KERNEL_REPO:-Loukious/konoha-kernel-gki}"
 KERNEL_DEST="vendor/extra/kernel/onyx/Image"
 # This branch builds the synced 6.18 source and all matching modules with Kleaf.
 export KONOHA_SOURCE_BUILD="${KONOHA_SOURCE_BUILD:-1}"
+export WITH_LINK_TO_PC="${WITH_LINK_TO_PC:-true}"
 if [ "$KONOHA_SOURCE_BUILD" = 1 ]; then
     SKIP_KERNEL=1
     SKIP_WLAN=1
@@ -273,6 +275,34 @@ apply_scripts() {
             fi
         done
     done
+}
+
+# ----------------------------------------------------------- Link to PC (OEM)
+# Applies the scoped framework, Settings, product, and BoardConfig integration
+# from vendor/microsoft/linktowindows (synced by .repo/local_manifests/onyx.xml).
+# Idempotent: integration.py checks after_sha256 and reverse-applies before
+# modifying any file, and fails loudly if upstream drift breaks a hunk.
+apply_link_to_pc() {
+    if [ "${WITH_LINK_TO_PC:-true}" != "true" ]; then
+        ylw "== Link to PC integration skipped (WITH_LINK_TO_PC=$WITH_LINK_TO_PC)"
+        return 0
+    fi
+    local tool="$ROM/vendor/microsoft/linktowindows/tools/integration.py"
+    if [ ! -f "$tool" ]; then
+        red "FATAL: $tool missing -- is vendor/microsoft/linktowindows in the local manifest?"
+        fail=1
+        return 1
+    fi
+    echo "== Link to PC integration (vendor/microsoft/linktowindows)"
+    if python3 "$tool" apply --allow-revision-mismatch \
+            --source-root "$ROM" \
+            --groups framework,settings,onyx-product,onyx-device; then
+        grn "   ++ Link to PC integration OK"
+    else
+        red "   !! Link to PC integration FAILED"
+        fail=1
+        return 1
+    fi
 }
 
 # ------------------------------------------------------------- firmware overlay
@@ -657,6 +687,7 @@ fi
 
 if [ "${SKIP_PATCHES:-0}" != "1" ]; then apply_patches; fi
 apply_scripts
+apply_link_to_pc
 
 echo "== validating patched XML"
 xml_projects=()

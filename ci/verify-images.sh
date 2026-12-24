@@ -165,6 +165,27 @@ if [ -f "$TREE/kernel/platform/kernel-6.18/port/rom/build.py" ]; then
         || fail "shipped kernel/modules/firmware do not match the current source build"
 fi
 
+# -------------------------------------------------------------- Link to PC
+# Verify that the OEM Link to PC APKs, virtual keyboard daemon, permissions,
+# and system property actually landed in the built partitions when enabled.
+if [ "${WITH_LINK_TO_PC:-true}" = "true" ]; then
+    for rel in \
+        product/priv-app/LinkToPCApp/LinkToWindows.apk \
+        product/priv-app/LinkToPCDeviceIntegrationService/DeviceIntegrationService.apk \
+        system_ext/app/LinkToPCCrossDeviceServiceBroker/CrossDeviceServiceBroker.apk \
+        system_ext/bin/virtual_keyboard \
+        product/etc/permissions/privapp-permissions-link-to-pc.xml \
+        system/etc/sysconfig/link-to-pc.xml; do
+        [ -f "$PRODUCT_OUT/$rel" ] || fail "Link to PC artifact missing from build output: $rel"
+    done
+    if [ -f "$PRODUCT_OUT/system/build.prop" ]; then
+        ltp_prop="$(grep -Fx 'ro.link_to_pc.enabled=true' "$PRODUCT_OUT/system/build.prop" || true)"
+        [ -n "$ltp_prop" ] || fail "ro.link_to_pc.enabled=true missing from system/build.prop"
+    else
+        fail "$PRODUCT_OUT/system/build.prop does not exist"
+    fi
+fi
+
 # ------------------------------------------------------------ GPS assistance
 # QCC dlopen()s this engine, so a missing copy never breaks the build: XTRA
 # downloads just fail and GPS cold-starts slowly without internet.
