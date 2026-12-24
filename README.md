@@ -15,9 +15,10 @@ The repo name still says `crdroid` because renaming it would break every URL
 that references it; the contents target Evolution X `cnb` / Android 17. The
 crDroid-era set is preserved on the `crdroid-16.0` branch.
 
-The source-build hook ships the matched SUSFS LKM after normal module dependency
-validation, keeping it available for KernelSU Next's special loader and out of
-the ordinary autoload list. All regular driver symbol checks remain active.
+Built-in SUSFS kernels include their implementation without a separate loader
+addon. The source-build hook retains the private module copy for older LKM
+recipes; built-in recipes contain no such module. All regular driver symbol
+checks remain active.
 
 The native 6.18 ROM build uses the Balanced variant by default. The carried
 kernel-adapter patch keeps feature builds in Kleaf sandbox mode and reuses the
