@@ -189,6 +189,13 @@ out. Authentication requirements remain enforced. Both require a rebuilt ROM;
 see [evidence and regression checks](notes/systemui-user-switch.md).
 See [the evidence and regression checks](notes/bouncer-back-cancellation.md).
 
+**GPS assistance data (XTRA)** — `system_ext/lib64/libqccdme.so`, missing from
+the crDroid blob list, is restored from stock Global 303. QCC loads it with
+`dlopen()`, so without it the build succeeds but every orbit-data download
+fails. Device patch `0031` and vendor patch `0005` add the entries, the library
+ships in the firmware overlay, and `ci/verify-images.sh` checks that it landed.
+A working engine also lets QCC register with `qcc.qualcomm.com`, as on stock.
+
 ## Layout
 
 The Secure Spaces work in `custom-rom` adds framework patches
@@ -230,6 +237,7 @@ patches/device_xiaomi_onyx/                   0001-vendor-extra-kernel-hook
                                               0023-install-audio-memory-logger-config
                                               0024-package-source-usb-wifi-firmware
                                               0025-enable-stock-auto-brightness
+                                              0031-list-qcc-dme-engine
 patches/external_iw/                         0001-vendor-nested-data-option
 patches/frameworks_base/                      0001-gesture-navbar-space
                                               0003-secure-spaces-full-user-type
@@ -264,6 +272,7 @@ patches/vendor_gms/                           0001-keep-aosp-dialer
 patches/vendor_lineage/                       0001-kernel-bin-override
 patches/vendor_qcom_opensource_interfaces/    0001-lhdc-aidl
 patches/vendor_xiaomi_onyx/                   0004-stock-brightness-display-config
+                                              0005-add-qcc-dme-engine
 retired/vendor_xiaomi_onyx/                   0001-firmware-sha1s-g303-cn305-hybrid (NOT applied)
 ```
 

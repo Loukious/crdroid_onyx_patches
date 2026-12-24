@@ -558,6 +558,13 @@ emit_selected_hunks device/xiaomi/onyx 0023-install-audio-memory-logger-config.p
 emit_selected_hunks device/xiaomi/onyx 0024-package-source-usb-wifi-firmware.patch \
     'port/rom/firmware[.]mk' device.mk
 
+# QCC downloads the XTRA orbit data for GPS through this engine. The library
+# itself lives in the onyx-firmware overlay; only its build entries are patched.
+emit_context_hunks device/xiaomi/onyx 0031-list-qcc-dme-engine.patch \
+    'libqccdme' proprietary-files.txt
+emit_context_hunks vendor/xiaomi/onyx 0005-add-qcc-dme-engine.patch \
+    'libqccdme' Android.bp onyx-vendor.mk
+
 # -------------------------------------------------------------- kernel/xiaomi/sm8735
 # Enable relay symbols in the source kernel used for WCN7750 module validation.
 # Do not rely exclusively on the custom Kono-Ha prebuilt (which already has RELAY).

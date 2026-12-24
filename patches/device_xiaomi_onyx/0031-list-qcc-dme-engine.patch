@@ -1,0 +1,12 @@
+diff --git a/proprietary-files.txt b/proprietary-files.txt
+index 1b79636..6462506 100644
+--- a/proprietary-files.txt
++++ b/proprietary-files.txt
+@@ -2844,6 +2844,7 @@ system_ext/etc/permissions/com.qti.qcc.vendor_qcc.xml
+ system_ext/etc/vintf/manifest/vendor.qti.qccsyshal_aidl-service.xml
+ system_ext/lib64/libqcc.so
+ system_ext/lib64/libqcc_file_agent_sys.so
++system_ext/lib64/libqccdme.so
+ system_ext/lib64/libqccfileservice.so
+ system_ext/lib64/vendor.qti.hardware.qccsyshal@1.0.so
+ system_ext/lib64/vendor.qti.hardware.qccsyshal@1.1.so

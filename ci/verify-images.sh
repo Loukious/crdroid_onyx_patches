@@ -165,6 +165,12 @@ if [ -f "$TREE/kernel/platform/kernel-6.18/port/rom/build.py" ]; then
         || fail "shipped kernel/modules/firmware do not match the current source build"
 fi
 
+# ------------------------------------------------------------ GPS assistance
+# QCC dlopen()s this engine, so a missing copy never breaks the build: XTRA
+# downloads just fail and GPS cold-starts slowly without internet.
+[ -s "$PRODUCT_OUT/system_ext/lib64/libqccdme.so" ] \
+    || fail "system_ext/lib64/libqccdme.so missing from build output -- QCC cannot download GPS (XTRA) assistance data"
+
 # ------------------------------------------------------------------ staleness
 # Nothing staged into the module dirs may be newer than the image that is
 # supposed to contain it. A newer staged module means the kernel recipe ran

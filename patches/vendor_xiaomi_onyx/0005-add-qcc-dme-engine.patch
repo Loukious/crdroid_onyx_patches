@@ -1,0 +1,63 @@
+diff --git a/Android.bp b/Android.bp
+index 90bf422..fab6e3c 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -34716,6 +34716,46 @@ cc_prebuilt_library_shared {
+     system_ext_specific: true,
+ }
+ 
++cc_prebuilt_library_shared {
++    name: "libqccdme",
++    owner: "xiaomi",
++    strip: {
++        none: true,
++    },
++    target: {
++        android_arm64: {
++            srcs: [
++                "proprietary/system_ext/lib64/libqccdme.so",
++            ],
++            shared_libs: [
++                "libcurl",
++                "libssl",
++                "libcrypto",
++                "libcutils",
++                "liblog",
++                "libutils",
++                "libbase",
++                "libfmq",
++                "libhidlbase",
++                "libbinder",
++                "libbinder_ndk",
++                "vendor.qti.hardware.qccvndhal@1.0",
++                "vendor.qti.hardware.qccsyshal@1.2",
++                "android.hardware.common-V2-ndk",
++                "vendor.qti.qccvndhal_aidl-V1-ndk",
++                "vendor.qti.qccsyshal_aidl-V1-ndk",
++                "libc++",
++                "libc",
++                "libm",
++                "libdl",
++            ],
++        },
++    },
++    compile_multilib: "64",
++    prefer: true,
++    system_ext_specific: true,
++}
++
+ cc_prebuilt_library_shared {
+     name: "libqccfileservice",
+     owner: "xiaomi",
+diff --git a/onyx-vendor.mk b/onyx-vendor.mk
+index abb3c57..7c6a931 100644
+--- a/onyx-vendor.mk
++++ b/onyx-vendor.mk
+@@ -3060,6 +3060,7 @@ PRODUCT_PACKAGES += \
+     libmmrtpencoder \
+     libqcc \
+     libqcc_file_agent_sys \
++    libqccdme \
+     libqccfileservice \
+     libqesdk_ndk_platform.qti \
+     libwfdavenhancements \
