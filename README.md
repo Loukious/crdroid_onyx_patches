@@ -53,6 +53,8 @@ onto QPR2, so conflicts were resolved as 3-way merges. Notable adaptations:
   kept.
 - `frameworks_base/0029`, `packages_apps_Evolver/0005`: the "Select USB mode" popup is off by default,
   as a stray tap on it can share files with the USB host. Evolver > Miscellaneous turns it on.
+- `vendor_gms/0003` and [its builder](tools/onyx-launcher-recents/README.md): the Recents app menu of
+  Pixel Launcher can uninstall, lock, kill and open an app in a floating window.
 - `device_xiaomi_onyx/0034`: Android's performance hint sessions were not configured, so the power HAL
   ignored apps that were late with a frame. It uses the 120 Hz profile of the Pixel 7 Pro, and most
   visibly smooths the opening of the separate Quick Settings panel.
