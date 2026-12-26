@@ -1,0 +1,15 @@
+diff --git a/res/xml/status_bar_clock.xml b/res/xml/status_bar_clock.xml
+index 925438a..71b2193 100644
+--- a/res/xml/status_bar_clock.xml
++++ b/res/xml/status_bar_clock.xml
+@@ -25,8 +25,8 @@
+         android:summary="@string/status_bar_clock_auto_hide_summary"
+         android:defaultValue="false" />
+ 
+-    <org.evolution.settings.preferences.SystemSettingSwitchPreference
+-        android:key="status_bar_clock_seconds"
++    <org.evolution.settings.preferences.SecureSettingSwitchPreference
++        android:key="clock_seconds"
+         android:title="@string/status_bar_clock_seconds_title"
+         android:summary="@string/status_bar_clock_seconds_summary"
+         android:defaultValue="false" />

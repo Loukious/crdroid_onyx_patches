@@ -18,7 +18,7 @@ index 568b7c37cd3b..5d177c294882 100644
           * Threshold below which network traffic would be hidden
           * @hide
 diff --git a/services/core/java/com/android/server/wm/DisplayPolicy.java b/services/core/java/com/android/server/wm/DisplayPolicy.java
-index c22eeb9415cc..b2d02cfbcf33 100644
+index d270450617d7..4e84563901ee 100644
 --- a/services/core/java/com/android/server/wm/DisplayPolicy.java
 +++ b/services/core/java/com/android/server/wm/DisplayPolicy.java
 @@ -66,6 +66,7 @@ import static android.view.WindowManagerGlobal.ADD_OKAY;
@@ -53,10 +53,10 @@ index c22eeb9415cc..b2d02cfbcf33 100644
      // Can the navigation bar ever move to the side?
      private volatile boolean mNavigationBarCanMove;
      private volatile boolean mNavigationBarAlwaysShowOnSideGesture;
-@@ -809,6 +820,27 @@ public class DisplayPolicy {
+@@ -810,6 +821,27 @@ public class DisplayPolicy {
          };
          resolver.registerContentObserver(Settings.Secure.getUriFor(
-                 "ax_gaming_gesture_lock"), false, gestureLockObserver, UserHandle.USER_ALL);
+                 "ax_gaming_gesture_lock"), false, mGestureLockObserver, UserHandle.USER_ALL);
 +
 +        mGestureNavbarSpaceMode = Settings.System.getIntForUser(resolver,
 +                Settings.System.GESTURE_NAVBAR_SPACE_MODE,
@@ -81,7 +81,7 @@ index c22eeb9415cc..b2d02cfbcf33 100644
      }
  
      private void updateForceShowNavBarSettings() {
-@@ -1389,6 +1421,49 @@ public class DisplayPolicy {
+@@ -1390,6 +1422,49 @@ public class DisplayPolicy {
          }
      }
  
@@ -131,7 +131,7 @@ index c22eeb9415cc..b2d02cfbcf33 100644
      @NonNull
      private static TriFunction<DisplayFrames, WindowState, Rect, Integer> getFrameProvider(
              WindowState win, int index, int overrideIndex) {
-@@ -1413,10 +1488,13 @@ public class DisplayPolicy {
+@@ -1414,10 +1489,13 @@ public class DisplayPolicy {
                      inOutFrame.set(ifp.getArbitraryRectangle());
                      break;
              }

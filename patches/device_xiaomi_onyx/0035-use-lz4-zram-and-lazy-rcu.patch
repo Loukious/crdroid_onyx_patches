@@ -1,0 +1,32 @@
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index f1bade4..64fc7fc 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -84,7 +84,8 @@ BOARD_KERNEL_CMDLINE := \
+     sysctl.kernel.firmware_config.force_sysfs_fallback=1 \
+     swinfo.fingerprint=$(LINEAGE_VERSION) \
+     mtdoops.fingerprint=$(LINEAGE_VERSION) \
+-    bootmonitor.fingerprint=$(LINEAGE_VERSION)
++    bootmonitor.fingerprint=$(LINEAGE_VERSION) \
++    rcutree.enable_rcu_lazy=1
+ 
+ BOARD_BOOTCONFIG := \
+     androidboot.hardware=qcom \
+diff --git a/rootdir/bin/init.kernel.post_boot-memory.sh b/rootdir/bin/init.kernel.post_boot-memory.sh
+index aa3c753..b2259f1 100644
+--- a/rootdir/bin/init.kernel.post_boot-memory.sh
++++ b/rootdir/bin/init.kernel.post_boot-memory.sh
+@@ -47,10 +47,9 @@ function configure_zram_parameters() {
+ 		let zRamSizeMB=6144
+ 	fi
+ 
+-	# And enable lz4 zram compression for Go targets.
+-	if [ "$low_ram" == "true" ]; then
+-		echo lz4 > /sys/block/zram0/comp_algorithm
+-	fi
++	# lz4 decompresses faster than the default lzo-rle, which shortens the return to swapped out
++	# apps. It has to be selected before the disk size is set.
++	echo lz4 > /sys/block/zram0/comp_algorithm
+ 
+ 	if [ -f /sys/block/zram0/disksize ]; then
+ 		if [ -f /sys/block/zram0/use_dedup ]; then

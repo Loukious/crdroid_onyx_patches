@@ -1,0 +1,12 @@
+diff --git a/packages/SystemUI/compose/features/src/com/android/systemui/shade/ui/composable/ShadeHeader.kt b/packages/SystemUI/compose/features/src/com/android/systemui/shade/ui/composable/ShadeHeader.kt
+index 6be02ca34f9e..429bf861779d 100644
+--- a/packages/SystemUI/compose/features/src/com/android/systemui/shade/ui/composable/ShadeHeader.kt
++++ b/packages/SystemUI/compose/features/src/com/android/systemui/shade/ui/composable/ShadeHeader.kt
+@@ -684,6 +684,7 @@ fun ContentScope.OverlayShadeHeader(
+                         viewModel = viewModel,
+                         showIcon = true,
+                         useExpandedFormat = false,
++                        textColor = quickSettingsHighlight.foregroundColor,
+                         chipHighlightModel = quickSettingsHighlight,
+                     )
+                 }

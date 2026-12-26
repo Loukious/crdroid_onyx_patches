@@ -1,0 +1,13 @@
+diff --git a/src/org/evolution/settings/fragments/statusbar/StatusBar.java b/src/org/evolution/settings/fragments/statusbar/StatusBar.java
+index 165cf7c..804dcae 100644
+--- a/src/org/evolution/settings/fragments/statusbar/StatusBar.java
++++ b/src/org/evolution/settings/fragments/statusbar/StatusBar.java
+@@ -156,7 +156,7 @@ public class StatusBar extends SettingsPreferenceFragment implements
+         updateQuickPulldownSummary(mQuickPulldown.getIntValue(0));
+         if (ShadePanelsPreferenceController.isDualShadeAvailable(getContext())
+                 && Settings.Secure.getIntForUser(getContext().getContentResolver(),
+-                Settings.Secure.DUAL_SHADE, 1, UserHandle.USER_CURRENT) != 0) {
++                Settings.Secure.DUAL_SHADE, 0, UserHandle.USER_CURRENT) != 0) {
+             mQuickPulldown.setEnabled(false);
+             mQuickPulldown.setSummary(R.string.shade_layout_quick_pulldown_unavailable);
+         }

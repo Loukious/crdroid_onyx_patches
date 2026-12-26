@@ -95,6 +95,7 @@ declare -A PROJECT=(
     [external_iw]="external/iw"
     [external_wpa_supplicant_8]="external/wpa_supplicant_8"
     [frameworks_base]="frameworks/base"
+    [frameworks_libs_systemui]="frameworks/libs/systemui"
     [frameworks_native]="frameworks/native"
     [frameworks_opt_telephony]="frameworks/opt/telephony"
     [hardware_nxp_nfc]="hardware/nxp/nfc"

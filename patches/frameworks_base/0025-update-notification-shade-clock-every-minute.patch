@@ -1,0 +1,14 @@
+diff --git a/packages/SystemUI/src/com/android/keyguard/ClockEventController.kt b/packages/SystemUI/src/com/android/keyguard/ClockEventController.kt
+index 3d2676db003d..ff08f2ad732e 100644
+--- a/packages/SystemUI/src/com/android/keyguard/ClockEventController.kt
++++ b/packages/SystemUI/src/com/android/keyguard/ClockEventController.kt
+@@ -398,7 +398,8 @@ constructor(
+             }
+ 
+             override fun onTimeChanged() {
+-                if (ScrimUtils.get().isKeyguardShowing()) {
++                // The notification shade shows the small clock too.
++                if (SceneContainerFlag.isEnabled || ScrimUtils.get().isKeyguardShowing()) {
+                     refreshTime()
+                 }
+             }

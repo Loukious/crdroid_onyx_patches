@@ -1,0 +1,13 @@
+diff --git a/packages/SystemUI/res/values/shade_config.xml b/packages/SystemUI/res/values/shade_config.xml
+index 77d9ffd8f7a6..3645f68ae39e 100644
+--- a/packages/SystemUI/res/values/shade_config.xml
++++ b/packages/SystemUI/res/values/shade_config.xml
+@@ -36,7 +36,7 @@
+     <!--
+     Whether Dual Shade should be enabled in the absence of an explicit preference set by the user.
+     -->
+-    <bool name="config_dualShadeEnabledByDefault">true</bool>
++    <bool name="config_dualShadeEnabledByDefault">false</bool>
+ 
+    <!--
+     Whether an inline power menu should be shown instead of the global actions dialog when the

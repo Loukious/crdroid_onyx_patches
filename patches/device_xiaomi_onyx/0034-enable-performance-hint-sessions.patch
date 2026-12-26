@@ -1,0 +1,82 @@
+diff --git a/configs/power/powerhint.json b/configs/power/powerhint.json
+index 8891b64..2d7bb04 100644
+--- a/configs/power/powerhint.json
++++ b/configs/power/powerhint.json
+@@ -847,5 +847,49 @@
+             "Value": "0:1632000 1:1632000 2:1286400 3:1286400 4:1286400 5:2208000 6:2208000 7:1670400",
+             "Duration": 1000
+         }
++    ],
++    "AdpfConfig": [
++        {
++            "Name": "ADPF_DEFAULT",
++            "PID_On": true,
++            "PID_Po": 2.0,
++            "PID_Pu": 1.0,
++            "PID_I": 0.0,
++            "PID_I_Init": 200,
++            "PID_I_High": 512,
++            "PID_I_Low": -30,
++            "PID_Do": 500.0,
++            "PID_Du": 0.0,
++            "UclampMin_On": true,
++            "UclampMin_Init": 232,
++            "UclampMin_LoadUp": 480,
++            "UclampMin_LoadReset": 480,
++            "UclampMin_High": 480,
++            "UclampMin_Low": 2,
++            "UclampMax_EfficientBase": 500,
++            "UclampMax_EfficientOffset": 200,
++            "SamplingWindow_P": 1,
++            "SamplingWindow_I": 0,
++            "SamplingWindow_D": 1,
++            "ReportingRateLimitNs": 83333330,
++            "TargetTimeFactor": 1.0,
++            "StaleTimeFactor": 15.0,
++            "HeuristicBoost_On": true,
++            "HBoostModerateJankThreshold": 2,
++            "HBoostOffMaxAvgDurRatio": 4.0,
++            "HBoostSevereJankPidPu": 0.5,
++            "HBoostSevereJankThreshold": 8,
++            "HBoostUclampMinCeilingRange": [
++                480,
++                722
++            ],
++            "HBoostUclampMinFloorRange": [
++                230,
++                410
++            ],
++            "JankCheckTimeFactor": 1.2,
++            "LowFrameRateThreshold": 25,
++            "MaxRecordsNum": 300
++        }
+     ]
+ }
+diff --git a/properties/odm.prop b/properties/odm.prop
+index a21bdab..cc813d4 100644
+--- a/properties/odm.prop
++++ b/properties/odm.prop
+@@ -89,6 +89,9 @@ ro.vendor.sre.enable=true
+ 
+ # Graphics
+ debug.sf.set_idle_timer_ms=1100
++
++# Let apps report frame times, so that the power HAL can boost late frames
++debug.hwui.use_hint_manager=true
+ ro.surface_flinger.enable_frame_rate_override=false
+ vendor.display.boost_cpu_layer_number_threshold=12
+ vendor.display.disable_3d_adaptive_tm=1
+diff --git a/sepolicy/vendor/hal_power_default.te b/sepolicy/vendor/hal_power_default.te
+index d18b7e0..20a7768 100644
+--- a/sepolicy/vendor/hal_power_default.te
++++ b/sepolicy/vendor/hal_power_default.te
+@@ -1,3 +1,9 @@
+ allow hal_power_default proc_walt:dir search;
+ allow hal_power_default proc_walt:file rw_file_perms;
+ allow hal_power_default vendor_sysfs_msm_perf:file rw_file_perms;
++
++# Raise the utilization clamp of the threads in performance hint sessions. Apps run with their own
++# MLS categories, so the HAL has to be trusted to reach them.
++typeattribute hal_power_default mlstrustedsubject;
++allow hal_power_default { appdomain surfaceflinger system_server }:process { getsched setsched };
++allow hal_power_default self:capability sys_nice;

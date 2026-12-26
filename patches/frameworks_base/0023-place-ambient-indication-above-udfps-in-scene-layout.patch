@@ -1,0 +1,271 @@
+diff --git a/packages/SystemUI/compose/features/src/com/android/systemui/keyguard/ui/composable/elements/LockscreenLowerRegionElementProvider.kt b/packages/SystemUI/compose/features/src/com/android/systemui/keyguard/ui/composable/elements/LockscreenLowerRegionElementProvider.kt
+index aa025258b35e..474b907f343d 100644
+--- a/packages/SystemUI/compose/features/src/com/android/systemui/keyguard/ui/composable/elements/LockscreenLowerRegionElementProvider.kt
++++ b/packages/SystemUI/compose/features/src/com/android/systemui/keyguard/ui/composable/elements/LockscreenLowerRegionElementProvider.kt
+@@ -33,7 +33,11 @@ import androidx.compose.runtime.getValue
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.graphics.graphicsLayer
++import androidx.compose.ui.layout.HorizontalAlignmentLine
++import androidx.compose.ui.layout.layout
+ import androidx.compose.ui.res.dimensionResource
++import androidx.compose.ui.unit.Constraints
++import androidx.compose.ui.unit.Dp
+ import androidx.lifecycle.compose.collectAsStateWithLifecycle
+ import com.android.compose.animation.scene.ElementContentScope
+ import com.android.compose.animation.scene.Key
+@@ -55,6 +59,7 @@ import com.android.systemui.res.R
+ import com.android.systemui.shade.ShadeDisplayAware
+ import javax.inject.Inject
+ import javax.inject.Named
++import kotlin.math.min
+ 
+ @SysUISingleton
+ /** Provides a combined element for lockscreen ui elements at the bottom of the screen. */
+@@ -76,6 +81,13 @@ constructor(
+         @Composable
+         override fun LockscreenScope<ElementContentScope>.LockscreenElement() {
+             val viewModel = rememberViewModel("LockscreenLowerRegion") { viewModelFactory.create() }
++            val indicationMarginBottom = dimensionResource(R.dimen.keyguard_indication_margin_bottom)
++            val shortcutsMarginBottom = dimensionResource(R.dimen.keyguard_affordance_vertical_offset)
++            val shortcutsHeight = dimensionResource(R.dimen.keyguard_affordance_fixed_height)
++            // The indication area sits between the shortcuts. Devices with a low fingerprint sensor
++            // raise its bottom margin over the shortcuts instead, to keep it clear of the sensor.
++            val isIndicationAreaRaised =
++                indicationMarginBottom >= shortcutsMarginBottom + shortcutsHeight
+             Row(
+                 verticalAlignment = Alignment.CenterVertically,
+                 modifier = Modifier.fillMaxWidth().padding(),
+@@ -84,7 +96,17 @@ constructor(
+ 
+                 Box(
+                     Modifier.weight(1f)
+-                        .wrapContentHeight(Alignment.CenterVertically, unbounded = true)
++                        .then(
++                            if (isIndicationAreaRaised) {
++                                Modifier.align(Alignment.Bottom)
++                                    .raise(by = indicationMarginBottom - shortcutsMarginBottom)
++                            } else {
++                                Modifier.wrapContentHeight(
++                                    Alignment.CenterVertically,
++                                    unbounded = true,
++                                )
++                            }
++                        )
+                 ) {
+                     LockscreenElement(IndicationArea)
+                 }
+@@ -93,6 +115,30 @@ constructor(
+             }
+         }
+ 
++        /**
++         * Places the content [by] above the bottom of the region without making the region taller,
++         * and reports its edges through [IndicationAreaAlignmentLines].
++         */
++        private fun Modifier.raise(by: Dp): Modifier = layout { measurable, constraints ->
++            val placeable =
++                measurable.measure(
++                    constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
++                )
++            val bottom = -by.roundToPx()
++            val top = bottom - placeable.height
++            layout(
++                width = placeable.width,
++                height = 0,
++                alignmentLines =
++                    mapOf(
++                        IndicationAreaAlignmentLines.RaisedTop to top,
++                        IndicationAreaAlignmentLines.RaisedBottom to bottom,
++                    ),
++            ) {
++                placeable.place(0, top)
++            }
++        }
++
+         @Composable
+         private fun Modifier.padding(): Modifier {
+             val horizontalPadding = dimensionResource(R.dimen.keyguard_affordance_horizontal_offset)
+@@ -156,3 +202,14 @@ constructor(
+         }
+     }
+ }
++
++/**
++ * The edges of the indication area. Only provided when it is raised over the shortcuts.
++ *
++ * Only rely on the distance between them. Their positions are not updated when just the height of
++ * the shortcuts changes.
++ */
++object IndicationAreaAlignmentLines {
++    val RaisedTop = HorizontalAlignmentLine(merger = { old, new -> min(old, new) })
++    val RaisedBottom = HorizontalAlignmentLine(merger = { old, new -> min(old, new) })
++}
+diff --git a/packages/SystemUI/compose/features/src/com/android/systemui/keyguard/ui/composable/elements/LockscreenRootElementProvider.kt b/packages/SystemUI/compose/features/src/com/android/systemui/keyguard/ui/composable/elements/LockscreenRootElementProvider.kt
+index a2654188b372..1f4f43701ecd 100644
+--- a/packages/SystemUI/compose/features/src/com/android/systemui/keyguard/ui/composable/elements/LockscreenRootElementProvider.kt
++++ b/packages/SystemUI/compose/features/src/com/android/systemui/keyguard/ui/composable/elements/LockscreenRootElementProvider.kt
+@@ -17,17 +17,21 @@
+ package com.android.systemui.keyguard.ui.composable.elements
+ 
+ import android.content.Context
++import android.os.Build
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.Immutable
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.graphics.graphicsLayer
++import androidx.compose.ui.layout.AlignmentLine
+ import androidx.compose.ui.layout.HorizontalAlignmentLine
+ import androidx.compose.ui.layout.Layout
+ import androidx.compose.ui.layout.VerticalAlignmentLine
+ import androidx.compose.ui.res.booleanResource
++import androidx.compose.ui.res.dimensionResource
+ import androidx.compose.ui.unit.Constraints
+ import androidx.compose.ui.unit.IntRect
++import androidx.compose.ui.unit.dp
+ import com.android.compose.animation.scene.BaseContentScope
+ import com.android.compose.animation.scene.ContentScope
+ import com.android.compose.animation.scene.ElementContentScope
+@@ -78,6 +82,10 @@ constructor(
+ ) : LockscreenElementProvider {
+     override val elements: List<LockscreenElement> by lazy { listOf(RootElement()) }
+ 
++    private val isPixel =
++        "google".equals(Build.BRAND, ignoreCase = true) ||
++            "google".equals(Build.MANUFACTURER, ignoreCase = true)
++
+     private inner class RootElement : LockscreenElement {
+         override val key = LockscreenElementKeys.Root
+         override val context = this@LockscreenRootElementProvider.context
+@@ -124,7 +132,11 @@ constructor(
+                     )
+ 
+                 with(scopeFactory.create(contentScope, innerContext)) {
+-                    LockscreenSceneLayout(viewModel.isUdfpsSupported)
++                    // Only Pixels have room under the sensor. On other UDFPS devices the ambient
++                    // indication would be clipped by the bottom of the screen.
++                    LockscreenSceneLayout(
++                        isAmbientIndicationBelowSensor = viewModel.isUdfpsSupported && isPixel
++                    )
+                 }
+             }
+         }
+@@ -205,10 +217,11 @@ object LockIconAlignmentLines {
+  */
+ @Composable
+ private fun LockscreenScope<ContentScope>.LockscreenSceneLayout(
+-    isUdfpsSupported: Boolean,
++    isAmbientIndicationBelowSensor: Boolean,
+     modifier: Modifier = Modifier,
+ ) {
+     val isBlurredWallpaperOnShadeSupported = booleanResource(R.bool.config_supportBlurredWallpaper)
++    val indicationMarginBottom = dimensionResource(R.dimen.keyguard_indication_margin_bottom)
+ 
+     // LINT.IfChange
+     Layout(
+@@ -264,32 +277,61 @@ private fun LockscreenScope<ContentScope>.LockscreenSceneLayout(
+                 constraints = Constraints.fixedWidth(constraints.maxWidth)
+             )
+ 
+-        var upperRegionMaxHeight = lockIconBounds.top - statusBarPlaceable.measuredHeight
+         var lowerRegionMaxHeight = constraints.maxHeight - lockIconBounds.bottom
+-
+-        if (!isUdfpsSupported) {
+-            upperRegionMaxHeight -= ambientIndicationPlaceable.measuredHeight
+-        } else {
++        if (isAmbientIndicationBelowSensor) {
+             lowerRegionMaxHeight -= ambientIndicationPlaceable.measuredHeight
+         }
+ 
+-        val upperRegionPlaceable =
+-            upperRegionMeasurable.measure(
++        val lowerRegionPlaceable =
++            lowerRegionMeasurable.measure(
+                 Constraints(
+                     minWidth = 0,
+                     maxWidth = constraints.maxWidth.coerceAtLeast(0),
+                     minHeight = 0,
+-                    maxHeight = upperRegionMaxHeight.coerceAtLeast(0),
++                    maxHeight = lowerRegionMaxHeight.coerceAtLeast(0),
+                 )
+             )
+ 
+-        val lowerRegionPlaceable =
+-            lowerRegionMeasurable.measure(
++        // The indication area may be raised over the sensor. Keep everything else above it then.
++        val raisedIndicationAreaTop =
++            lowerRegionPlaceable[IndicationAreaAlignmentLines.RaisedTop].let { top ->
++                if (top == AlignmentLine.Unspecified) {
++                    Int.MAX_VALUE
++                } else {
++                    val height = lowerRegionPlaceable[IndicationAreaAlignmentLines.RaisedBottom] - top
++                    constraints.maxHeight - indicationMarginBottom.roundToPx() - height
++                }
++            }
++        var upperContentBottom = min(lockIconBounds.top, raisedIndicationAreaTop)
++
++        // Both indications have blank space around their text. Overlap it when they are stacked,
++        // to keep the ambient indication as close to the text as it otherwise is to the sensor.
++        val ambientIndicationTop =
++            if (isAmbientIndicationBelowSensor) {
++                lockIconBounds.top + lockIconPlaceable.measuredHeight
++            } else {
++                val overlap =
++                    if (raisedIndicationAreaTop < lockIconBounds.top) {
++                        StackedIndicationsOverlap.roundToPx()
++                    } else {
++                        0
++                    }
++                min(lockIconBounds.top, upperContentBottom + overlap) -
++                    ambientIndicationPlaceable.measuredHeight
++            }
++        if (!isAmbientIndicationBelowSensor) {
++            upperContentBottom = min(upperContentBottom, ambientIndicationTop)
++        }
++
++        val upperRegionMaxHeight = upperContentBottom - statusBarPlaceable.measuredHeight
++
++        val upperRegionPlaceable =
++            upperRegionMeasurable.measure(
+                 Constraints(
+                     minWidth = 0,
+                     maxWidth = constraints.maxWidth.coerceAtLeast(0),
+                     minHeight = 0,
+-                    maxHeight = lowerRegionMaxHeight.coerceAtLeast(0),
++                    maxHeight = upperRegionMaxHeight.coerceAtLeast(0),
+                 )
+             )
+ 
+@@ -304,19 +346,8 @@ private fun LockscreenScope<ContentScope>.LockscreenSceneLayout(
+             upperRegionPlaceable.placeRelative(0, statusBarPlaceable.measuredHeight)
+             lockIconPlaceable.place(lockIconBounds.left, lockIconBounds.top)
+ 
+-            if (isUdfpsSupported) {
+-                // Place below UDFPS icon.
+-                ambientIndicationPlaceable.placeRelative(
+-                    0,
+-                    lockIconBounds.top + lockIconPlaceable.measuredHeight,
+-                )
+-            } else {
+-                // Place above lock icon.
+-                ambientIndicationPlaceable.placeRelative(
+-                    0,
+-                    lockIconBounds.top - ambientIndicationPlaceable.measuredHeight,
+-                )
+-            }
++            // Below the UDFPS icon, or above the lock icon and the raised indication area.
++            ambientIndicationPlaceable.placeRelative(0, ambientIndicationTop)
+ 
+             lowerRegionPlaceable.place(
+                 0,
+@@ -338,6 +369,9 @@ private fun LockscreenScope<ContentScope>.LockscreenSceneLayout(
+     }
+ }
+ 
++/** How far the ambient indication reaches into the blank top of a raised indication area. */
++private val StackedIndicationsOverlap = 8.dp
++
+ private fun BaseContentScope.isIdleWithBouncer(): Boolean {
+     return !layoutState.isTransitioning() && layoutState.currentOverlays.contains(Overlays.Bouncer)
+ }

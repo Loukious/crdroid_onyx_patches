@@ -1,0 +1,14 @@
+diff --git a/src/com/android/settings/system/ShadePanelsPreferenceController.kt b/src/com/android/settings/system/ShadePanelsPreferenceController.kt
+index 946df70e..510a7b0a 100644
+--- a/src/com/android/settings/system/ShadePanelsPreferenceController.kt
++++ b/src/com/android/settings/system/ShadePanelsPreferenceController.kt
+@@ -56,7 +56,8 @@ class ShadePanelsPreferenceController(context: Context, key: String) :
+ 
+         /** Retrieve the preference value from secure settings. */
+         fun ContentResolver.isDualShadeEnabled(): Boolean {
+-            return Settings.Secure.getInt(this, Settings.Secure.DUAL_SHADE, ON) == ON
++            // Keep in sync with config_dualShadeEnabledByDefault in SystemUI.
++            return Settings.Secure.getInt(this, Settings.Secure.DUAL_SHADE, OFF) == ON
+         }
+ 
+         /** Persist the preference value to secure settings. */

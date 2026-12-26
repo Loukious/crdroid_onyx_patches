@@ -1,0 +1,45 @@
+diff --git a/packages/SystemUI/src/com/android/systemui/usb/UsbModePickerDialogDelegate.kt b/packages/SystemUI/src/com/android/systemui/usb/UsbModePickerDialogDelegate.kt
+index 3040b103080b..4e9a7e6a56fe 100644
+--- a/packages/SystemUI/src/com/android/systemui/usb/UsbModePickerDialogDelegate.kt
++++ b/packages/SystemUI/src/com/android/systemui/usb/UsbModePickerDialogDelegate.kt
+@@ -28,6 +28,7 @@ import android.os.Handler
+ import android.os.HandlerExecutor
+ import android.os.UserHandle
+ import android.os.UserManager
++import android.provider.Settings
+ import androidx.compose.foundation.isSystemInDarkTheme
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.outlined.Bolt
+@@ -102,7 +103,7 @@ class UsbModePickerDialogDelegate @Inject constructor(
+                     val connected = intent.getBooleanExtra(UsbManager.USB_CONNECTED, false)
+                     if (connected) {
+                         val functions = resolveFunctions(intent)
+-                        if (!shownForCurrentSession) {
++                        if (!shownForCurrentSession && isEnabled()) {
+                             shownForCurrentSession = true
+                             if (keyguardStateController.isUnlocked) {
+                                 showDialog(functions)
+@@ -121,6 +122,15 @@ class UsbModePickerDialogDelegate @Inject constructor(
+         )
+     }
+ 
++    /** Off by default: a stray tap on the dialog can expose the user's files to the USB host. */
++    private fun isEnabled(): Boolean =
++        Settings.Secure.getIntForUser(
++            context.contentResolver,
++            SETTING_ENABLED,
++            0,
++            UserHandle.USER_CURRENT,
++        ) != 0
++
+     fun showDialog() {
+         showDialog(usbManager.currentFunctions)
+     }
+@@ -296,6 +306,7 @@ class UsbModePickerDialogDelegate @Inject constructor(
+     }
+ 
+     companion object {
++        private const val SETTING_ENABLED = "usb_mode_picker_enabled"
+         private const val UNLOCK_SHOW_DELAY_MS = 500L
+ 
+         private val USB_MODES = listOf(

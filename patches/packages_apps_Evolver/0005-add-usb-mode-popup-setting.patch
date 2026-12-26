@@ -1,0 +1,28 @@
+diff --git a/res/values/onyx_usb_mode_picker.xml b/res/values/onyx_usb_mode_picker.xml
+new file mode 100644
+index 0000000..ff8e3a8
+--- /dev/null
++++ b/res/values/onyx_usb_mode_picker.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="usb_mode_picker_enabled_title">USB mode popup</string>
++    <string name="usb_mode_picker_enabled_summary">Ask what to use USB for when a cable is connected. When off, change it from the USB notification</string>
++</resources>
+diff --git a/res/xml/evolution_settings_miscellaneous.xml b/res/xml/evolution_settings_miscellaneous.xml
+index ef99815..9946ced 100644
+--- a/res/xml/evolution_settings_miscellaneous.xml
++++ b/res/xml/evolution_settings_miscellaneous.xml
+@@ -173,6 +173,12 @@
+             android:summary="@string/usb_default_config_summary"
+             android:fragment="com.android.settings.connecteddevice.usb.UsbDefaultFragment" />
+ 
++        <org.evolution.settings.preferences.SecureSettingSwitchPreference
++            android:key="usb_mode_picker_enabled"
++            android:title="@string/usb_mode_picker_enabled_title"
++            android:summary="@string/usb_mode_picker_enabled_summary"
++            android:defaultValue="false" />
++
+         <org.evolution.settings.preferences.GlobalSettingSwitchPreference
+             android:key="no_storage_restrict"
+             android:title="@string/no_storage_restrict_title"
