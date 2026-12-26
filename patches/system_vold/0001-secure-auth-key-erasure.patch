@@ -1,8 +1,8 @@
 diff --git a/FsCrypt.cpp b/FsCrypt.cpp
-index eb9a511..b6a145a 100644
+index 3cffcf0..55d7cf2 100644
 --- a/FsCrypt.cpp
 +++ b/FsCrypt.cpp
-@@ -724,15 +724,17 @@ static bool evict_user_keys(std::map<userid_t, UserPolicies>& policy_map, userid
+@@ -730,15 +730,17 @@ static bool evict_user_keys(std::map<userid_t, UserPolicies>& policy_map, userid
  }
  
  // Evicts and destroys all CE and DE keys for a user.  This is called when the user is removed.
@@ -23,7 +23,7 @@ index eb9a511..b6a145a 100644
  
      if (!s_ephemeral_users.erase(user_id)) {
          auto ce_path = get_ce_key_directory_path(user_id);
-@@ -754,6 +756,15 @@ bool fscrypt_destroy_user_keys(userid_t user_id) {
+@@ -760,6 +762,15 @@ bool fscrypt_destroy_user_keys(userid_t user_id) {
      return success;
  }
  
@@ -54,10 +54,10 @@ index d4a482c..f746db9 100644
  void fscrypt_deferred_fixate_ce_keys();
  
 diff --git a/MetadataCrypt.cpp b/MetadataCrypt.cpp
-index e435d7d..aef54df 100644
+index f23cf9c..51431ff 100644
 --- a/MetadataCrypt.cpp
 +++ b/MetadataCrypt.cpp
-@@ -500,5 +500,19 @@ bool destroy_dsu_metadata_key(const std::string& dsu_slot) {
+@@ -568,5 +568,19 @@ bool destroy_dsu_metadata_key(const std::string& dsu_slot) {
      return android::vold::DeleteDirContentsAndDir(dsu_metadata_key_dir) == android::OK;
  }
  
@@ -78,7 +78,7 @@ index e435d7d..aef54df 100644
  }  // namespace vold
  }  // namespace android
 diff --git a/MetadataCrypt.h b/MetadataCrypt.h
-index 6c46237..5576305 100644
+index 1898a72..3db59c5 100644
 --- a/MetadataCrypt.h
 +++ b/MetadataCrypt.h
 @@ -39,6 +39,7 @@ bool defaultkey_setup_ext_volume(const std::string& label, const std::string& bl
@@ -87,13 +87,13 @@ index 6c46237..5576305 100644
  bool destroy_dsu_metadata_key(const std::string& dsu_slot);
 +bool destroy_mountpoint_metadata_key(const std::string& mount_point);
  
- }  // namespace vold
- }  // namespace android
+ void setup_zram_writeback_dm_device();
+ 
 diff --git a/VoldNativeService.cpp b/VoldNativeService.cpp
-index 48b1464..b678048 100644
+index c26c9d8..e5a519e 100644
 --- a/VoldNativeService.cpp
 +++ b/VoldNativeService.cpp
-@@ -704,6 +704,31 @@ binder::Status VoldNativeService::destroyUserStorageKeys(int32_t userId) {
+@@ -708,6 +708,31 @@ binder::Status VoldNativeService::destroyUserStorageKeys(int32_t userId) {
      return translateBool(fscrypt_destroy_user_keys(userId));
  }
  
@@ -126,7 +126,7 @@ index 48b1464..b678048 100644
                                                           const std::vector<uint8_t>& secret) {
      ENFORCE_SYSTEM_OR_ROOT;
 diff --git a/VoldNativeService.h b/VoldNativeService.h
-index 366f6ac..1256caa 100644
+index 60d9599..1ff3155 100644
 --- a/VoldNativeService.h
 +++ b/VoldNativeService.h
 @@ -118,6 +118,9 @@ class VoldNativeService : public BinderService<VoldNativeService>, public os::Bn
@@ -140,12 +140,12 @@ index 366f6ac..1256caa 100644
      binder::Status setCeStorageProtection(int32_t userId, const std::vector<uint8_t>& secret);
  
 diff --git a/binder/android/os/IVold.aidl b/binder/android/os/IVold.aidl
-index 5d2d9f1..5c4553a 100644
+index d3899e1..5d08986 100644
 --- a/binder/android/os/IVold.aidl
 +++ b/binder/android/os/IVold.aidl
-@@ -151,6 +151,11 @@ interface IVold {
-     boolean setWriteBoosterBufferOn(boolean enable);
-     int getWriteBoosterLifeTimeEstimate();
+@@ -181,6 +181,11 @@ interface IVold {
+      */
+     int getAliasingState(@utf8InCpp String targetFilePath);
  
 +    // Append trusted erasure operations after vendor methods to preserve transaction numbers.
 +    void destroyUserStorageKeys2(int userId, boolean evict);

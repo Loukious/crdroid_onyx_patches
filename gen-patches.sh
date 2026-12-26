@@ -278,6 +278,12 @@ packages/apps/Settings packages/apps/Updater packages/apps/Evolver
 packages/modules/adb packages/modules/Bluetooth
 vendor/gms vendor/lineage vendor/qcom/opensource/interfaces"
 
+# The recipes below still describe the cnb (QPR1) layout: pinned secure-space
+# commits, hunk filters and paths. On the cnb-q2 branch the patch files are the
+# source of truth, so refuse to overwrite them with pre-QPR2 content.
+[ "${ALLOW_CNB_RECIPES:-0}" = 1 ] ||
+    die "gen-patches.sh is not ported to cnb-q2; edit patches/ directly (see README, QPR2 branch)"
+
 cleanup() {
     for p in $PROJECTS; do
         git -C "$ROM/$p" reset -q || true

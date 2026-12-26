@@ -1,6 +1,6 @@
 diff --git a/res/values/secure_spaces_strings.xml b/res/values/secure_spaces_strings.xml
 new file mode 100644
-index 0000000..4797cf2
+index 00000000..4797cf2e
 --- /dev/null
 +++ b/res/values/secure_spaces_strings.xml
 @@ -0,0 +1,46 @@
@@ -51,7 +51,7 @@ index 0000000..4797cf2
 +    <string name="secure_spaces_fingerprint_unlock">Unlock the space with its screen lock to continue fingerprint setup</string>
 +</resources>
 diff --git a/res/xml/more_security_privacy_settings.xml b/res/xml/more_security_privacy_settings.xml
-index f437b71..b442e0d 100644
+index f0497bf0..68f0b859 100644
 --- a/res/xml/more_security_privacy_settings.xml
 +++ b/res/xml/more_security_privacy_settings.xml
 @@ -21,6 +21,23 @@
@@ -79,7 +79,7 @@ index f437b71..b442e0d 100644
      privacy_advanced_settings.xml. That page also has these same entries.
       The order is -10 to make sure it is always at the top. -->
 diff --git a/res/xml/security_advanced_settings.xml b/res/xml/security_advanced_settings.xml
-index 8ef5512..b1b28d7 100644
+index 4ca37d70..88f54b62 100644
 --- a/res/xml/security_advanced_settings.xml
 +++ b/res/xml/security_advanced_settings.xml
 @@ -25,6 +25,21 @@
@@ -105,7 +105,7 @@ index 8ef5512..b1b28d7 100644
          android:order="210"
          android:key="security_category" />
 diff --git a/res/xml/security_dashboard_settings.xml b/res/xml/security_dashboard_settings.xml
-index 3bb7d69..bff3540 100644
+index 3bb7d69b..bff3540e 100644
 --- a/res/xml/security_dashboard_settings.xml
 +++ b/res/xml/security_dashboard_settings.xml
 @@ -22,6 +22,21 @@
@@ -138,10 +138,10 @@ index 3bb7d69..bff3540 100644
 \ No newline at end of file
 +</PreferenceScreen>
 diff --git a/src/com/android/settings/Utils.java b/src/com/android/settings/Utils.java
-index 03b2aae..ebe3c13 100644
+index 3f2c98d9..179b8779 100644
 --- a/src/com/android/settings/Utils.java
 +++ b/src/com/android/settings/Utils.java
-@@ -417,9 +417,23 @@ public final class Utils extends com.android.settingslib.Utils {
+@@ -432,9 +432,23 @@ public final class Utils extends com.android.settingslib.Utils {
          }
      }
  
@@ -168,7 +168,7 @@ index 03b2aae..ebe3c13 100644
  
      /**
 diff --git a/src/com/android/settings/applications/appinfo/AppButtonsPreferenceController.java b/src/com/android/settings/applications/appinfo/AppButtonsPreferenceController.java
-index fcaed8b..120913c 100644
+index fcaed8bb..120913c6 100644
 --- a/src/com/android/settings/applications/appinfo/AppButtonsPreferenceController.java
 +++ b/src/com/android/settings/applications/appinfo/AppButtonsPreferenceController.java
 @@ -452,7 +452,7 @@ public class AppButtonsPreferenceController extends BasePreferenceController imp
@@ -181,7 +181,7 @@ index fcaed8b..120913c 100644
                  // to uninstall for all users.
                  enabled = false;
 diff --git a/src/com/android/settings/applications/appinfo/AppInfoDashboardFragment.java b/src/com/android/settings/applications/appinfo/AppInfoDashboardFragment.java
-index 33f4363..3faf1af 100644
+index 6e4c1b32..f569f7f4 100644
 --- a/src/com/android/settings/applications/appinfo/AppInfoDashboardFragment.java
 +++ b/src/com/android/settings/applications/appinfo/AppInfoDashboardFragment.java
 @@ -63,6 +63,7 @@ import com.android.settings.applications.specialaccess.interactacrossprofiles.In
@@ -192,7 +192,7 @@ index 33f4363..3faf1af 100644
  import com.android.settings.utils.HsuUtils;
  import com.android.settingslib.RestrictedLockUtilsInternal;
  import com.android.settingslib.applications.AppUtils;
-@@ -604,7 +605,7 @@ public class AppInfoDashboardFragment extends DashboardFragment
+@@ -615,7 +616,7 @@ public class AppInfoDashboardFragment extends DashboardFragment
              showIt = false;
          } else if (!mUserManager.isAdminUser()) {
              showIt = false;
@@ -201,7 +201,7 @@ index 33f4363..3faf1af 100644
              showIt = false;
          } else if (getNumberOfUserWithPackageInstalled(mPackageName) < 2
                  && (appEntry.info.flags & ApplicationInfo.FLAG_INSTALLED) != 0) {
-@@ -723,7 +724,7 @@ public class AppInfoDashboardFragment extends DashboardFragment
+@@ -734,7 +735,7 @@ public class AppInfoDashboardFragment extends DashboardFragment
  
      @VisibleForTesting
      int getNumberOfUserWithPackageInstalled(String packageName) {
@@ -211,7 +211,7 @@ index 33f4363..3faf1af 100644
  
          for (final UserInfo userInfo : userInfos) {
 diff --git a/src/com/android/settings/biometrics/BiometricEnrollIntroduction.java b/src/com/android/settings/biometrics/BiometricEnrollIntroduction.java
-index 867320a..8f2676b 100644
+index 867320ae..8f2676b7 100644
 --- a/src/com/android/settings/biometrics/BiometricEnrollIntroduction.java
 +++ b/src/com/android/settings/biometrics/BiometricEnrollIntroduction.java
 @@ -16,12 +16,15 @@
@@ -342,21 +342,21 @@ index 867320a..8f2676b 100644
  
      @VisibleForTesting
 diff --git a/src/com/android/settings/core/gateway/SettingsGateway.java b/src/com/android/settings/core/gateway/SettingsGateway.java
-index ec94717..0f15e1a 100644
+index 66e9c301..9f51f4dd 100644
 --- a/src/com/android/settings/core/gateway/SettingsGateway.java
 +++ b/src/com/android/settings/core/gateway/SettingsGateway.java
-@@ -280,6 +280,9 @@ public class SettingsGateway {
-             PrivacyControlsFragment.class.getName(),
-             LocationServices.class.getName(),
-             SecuritySettings.class.getName(),
-+            com.android.settings.security.securespaces.SecureSpacesSettings.class.getName(),
-+            com.android.settings.security.securespaces.SecureAuthDuressSettings.class.getName(),
-+            com.android.settings.security.securespaces.SecureSpaceLockSettings.class.getName(),
-             SecurityAdvancedSettings.class.getName(),
-             MoreSecurityPrivacyFragment.class.getName(),
-             UsageAccessDetails.class.getName(),
+@@ -321,6 +321,9 @@ public class SettingsGateway {
+         PrivacyControlsFragment.class.getName(),
+         LocationServices.class.getName(),
+         SecuritySettings.class.getName(),
++        com.android.settings.security.securespaces.SecureSpacesSettings.class.getName(),
++        com.android.settings.security.securespaces.SecureAuthDuressSettings.class.getName(),
++        com.android.settings.security.securespaces.SecureSpaceLockSettings.class.getName(),
+         SecurityAdvancedSettings.class.getName(),
+         MoreSecurityPrivacyFragment.class.getName(),
+         UsageAccessDetails.class.getName(),
 diff --git a/src/com/android/settings/deviceinfo/StorageWizardMigrateConfirm.java b/src/com/android/settings/deviceinfo/StorageWizardMigrateConfirm.java
-index 0b88657..910a1da 100644
+index 0b886572..910a1da1 100644
 --- a/src/com/android/settings/deviceinfo/StorageWizardMigrateConfirm.java
 +++ b/src/com/android/settings/deviceinfo/StorageWizardMigrateConfirm.java
 @@ -99,8 +99,12 @@ public class StorageWizardMigrateConfirm extends StorageWizardBase {
@@ -388,7 +388,7 @@ index 0b88657..910a1da 100644
                              new ChooseLockSettingsHelper.Builder(this);
                      builder.setRequestCode(REQUEST_CREDENTIAL)
 diff --git a/src/com/android/settings/deviceinfo/StorageWizardMoveConfirm.java b/src/com/android/settings/deviceinfo/StorageWizardMoveConfirm.java
-index f55f822..c6be825 100644
+index f55f8221..c6be8252 100644
 --- a/src/com/android/settings/deviceinfo/StorageWizardMoveConfirm.java
 +++ b/src/com/android/settings/deviceinfo/StorageWizardMoveConfirm.java
 @@ -81,8 +81,12 @@ public class StorageWizardMoveConfirm extends StorageWizardBase {
@@ -420,7 +420,7 @@ index f55f822..c6be825 100644
                              new ChooseLockSettingsHelper.Builder(this);
                      builder.setRequestCode(REQUEST_CREDENTIAL)
 diff --git a/src/com/android/settings/deviceinfo/storage/NonCurrentUserController.java b/src/com/android/settings/deviceinfo/storage/NonCurrentUserController.java
-index b631e35..f9fd77b 100644
+index 42f60688..6c2daf68 100644
 --- a/src/com/android/settings/deviceinfo/storage/NonCurrentUserController.java
 +++ b/src/com/android/settings/deviceinfo/storage/NonCurrentUserController.java
 @@ -71,9 +71,14 @@ public class NonCurrentUserController extends AbstractPreferenceController imple
@@ -440,7 +440,7 @@ index b631e35..f9fd77b 100644
              }
              int[] profiles = userManager.getProfileIds(info.id, false /* enabledOnly */);
 diff --git a/src/com/android/settings/deviceinfo/storage/UserIconLoader.java b/src/com/android/settings/deviceinfo/storage/UserIconLoader.java
-index 8273e68..149c749 100644
+index 8273e684..149c7495 100644
 --- a/src/com/android/settings/deviceinfo/storage/UserIconLoader.java
 +++ b/src/com/android/settings/deviceinfo/storage/UserIconLoader.java
 @@ -66,7 +66,7 @@ public class UserIconLoader extends AsyncLoaderCompat<SparseArray<Drawable>> {
@@ -453,7 +453,7 @@ index 8273e68..149c749 100644
          }
          return value;
 diff --git a/src/com/android/settings/network/VpnPreferenceController.java b/src/com/android/settings/network/VpnPreferenceController.java
-index 660fd14..afaedf0 100644
+index 660fd14d..afaedf0d 100644
 --- a/src/com/android/settings/network/VpnPreferenceController.java
 +++ b/src/com/android/settings/network/VpnPreferenceController.java
 @@ -156,7 +156,7 @@ public class VpnPreferenceController extends AbstractPreferenceController
@@ -466,10 +466,10 @@ index 660fd14..afaedf0 100644
                  .filter(cfg -> (cfg != null) && (!cfg.legacy))
                  .count();
 diff --git a/src/com/android/settings/password/ChooseLockPassword.java b/src/com/android/settings/password/ChooseLockPassword.java
-index 8efd93c..c278311 100644
+index 18b38847..e2256a82 100644
 --- a/src/com/android/settings/password/ChooseLockPassword.java
 +++ b/src/com/android/settings/password/ChooseLockPassword.java
-@@ -119,6 +119,11 @@ import java.util.Map;
+@@ -129,6 +129,11 @@ import java.util.Map;
  public class ChooseLockPassword extends SettingsActivity {
      private static final String TAG = "ChooseLockPassword";
  
@@ -481,7 +481,7 @@ index 8efd93c..c278311 100644
      static final String EXTRA_KEY_MIN_METRICS = "min_metrics";
      static final String EXTRA_KEY_MIN_COMPLEXITY = "min_complexity";
      public static final String EXTRA_KEY_FOR_SUPERVISION_RESET = "for_supervision_reset";
-@@ -256,6 +261,8 @@ public class ChooseLockPassword extends SettingsActivity {
+@@ -266,6 +271,8 @@ public class ChooseLockPassword extends SettingsActivity {
  
          private LockscreenCredential mCurrentCredential;
          private LockscreenCredential mChosenPassword;
@@ -490,7 +490,7 @@ index 8efd93c..c278311 100644
          private boolean mRequestGatekeeperPassword;
          private boolean mRequestWriteRepairModePassword;
  
-@@ -538,6 +545,12 @@ public class ChooseLockPassword extends SettingsActivity {
+@@ -563,6 +570,12 @@ public class ChooseLockPassword extends SettingsActivity {
              }
              // Only take this argument into account if it belongs to the current profile.
              mUserId = Utils.getUserIdFromBundle(getActivity(), intent.getExtras());
@@ -503,7 +503,7 @@ index 8efd93c..c278311 100644
              mProfileType = getProfileType();
              mForFingerprint = intent.getBooleanExtra(
                      ChooseLockSettingsHelper.EXTRA_KEY_FOR_FINGERPRINT, false);
-@@ -641,6 +654,13 @@ public class ChooseLockPassword extends SettingsActivity {
+@@ -716,6 +729,13 @@ public class ChooseLockPassword extends SettingsActivity {
                  passwordEntryLayout.setHintEnabled(true);
              }
              mPasswordEntry = view.findViewById(R.id.password_entry);
@@ -517,7 +517,7 @@ index 8efd93c..c278311 100644
              mPasswordEntry.setOnEditorActionListener(this);
              mPasswordEntry.addTextChangedListener(this);
              mPasswordEntry.requestFocus();
-@@ -729,6 +749,10 @@ public class ChooseLockPassword extends SettingsActivity {
+@@ -804,6 +824,10 @@ public class ChooseLockPassword extends SettingsActivity {
              if (mCurrentCredential != null) {
                  mCurrentCredential.zeroize();
              }
@@ -528,7 +528,7 @@ index 8efd93c..c278311 100644
              // Force a garbage collection immediately to remove remnant of user password shards
              // from memory.
              System.gc();
-@@ -822,6 +846,8 @@ public class ChooseLockPassword extends SettingsActivity {
+@@ -896,6 +920,8 @@ public class ChooseLockPassword extends SettingsActivity {
          @Override
          public void onSaveInstanceState(Bundle outState) {
              super.onSaveInstanceState(outState);
@@ -537,7 +537,7 @@ index 8efd93c..c278311 100644
              outState.putString(KEY_UI_STAGE, mUiStage.name());
              outState.putParcelable(KEY_FIRST_PASSWORD, mFirstPassword);
              if (mCurrentCredential != null) {
-@@ -882,7 +908,8 @@ public class ChooseLockPassword extends SettingsActivity {
+@@ -961,7 +987,8 @@ public class ChooseLockPassword extends SettingsActivity {
          boolean validatePassword(LockscreenCredential credential) {
              mValidationErrors = PasswordMetrics.validateCredential(mMinMetrics, mMinComplexity,
                      credential);
@@ -547,17 +547,17 @@ index 8efd93c..c278311 100644
                          credential.getCredential(), getPasswordHistoryHashFactor(), mUserId)) {
                  mValidationErrors =
                          Collections.singletonList(new PasswordValidationError(RECENTLY_USED));
-@@ -1100,6 +1127,9 @@ public class ChooseLockPassword extends SettingsActivity {
+@@ -1184,6 +1211,9 @@ public class ChooseLockPassword extends SettingsActivity {
              if (message != 0) {
-                 mMessage.setVisibility(View.VISIBLE);
-                 mMessage.setText(message);
+                 mLayout.setDescriptionText(message);
+                 mMessage.setVisibility(View.GONE);
 +            } else if (mCollectCredential && mCollectDescription != null) {
-+                mMessage.setVisibility(View.VISIBLE);
-+                mMessage.setText(mCollectDescription);
++                mLayout.setDescriptionText(mCollectDescription);
++                mMessage.setVisibility(View.GONE);
              } else {
-                 mMessage.setVisibility(View.INVISIBLE);
-             }
-@@ -1117,7 +1147,7 @@ public class ChooseLockPassword extends SettingsActivity {
+                 TextView layoutDescription = mLayout.getDescriptionTextView();
+                 if (layoutDescription != null) {
+@@ -1230,7 +1260,7 @@ public class ChooseLockPassword extends SettingsActivity {
              if (mAutoPinConfirmOption == null) {
                  return;
              }
@@ -566,7 +566,7 @@ index 8efd93c..c278311 100644
                      && !mIsAlphaMode
                      && isAutoPinConfirmPossible(length)
                      && !isSupervisingProfile()) {
-@@ -1184,6 +1214,16 @@ public class ChooseLockPassword extends SettingsActivity {
+@@ -1300,6 +1330,16 @@ public class ChooseLockPassword extends SettingsActivity {
          }
  
          private void startSaveAndFinish() {
@@ -585,7 +585,7 @@ index 8efd93c..c278311 100644
                  return;
 diff --git a/src/com/android/settings/security/securespaces/SecureAuthDuressPreferenceController.java b/src/com/android/settings/security/securespaces/SecureAuthDuressPreferenceController.java
 new file mode 100644
-index 0000000..e1deabd
+index 00000000..e1deabd5
 --- /dev/null
 +++ b/src/com/android/settings/security/securespaces/SecureAuthDuressPreferenceController.java
 @@ -0,0 +1,20 @@
@@ -611,7 +611,7 @@ index 0000000..e1deabd
 +}
 diff --git a/src/com/android/settings/security/securespaces/SecureAuthDuressSettings.java b/src/com/android/settings/security/securespaces/SecureAuthDuressSettings.java
 new file mode 100644
-index 0000000..e762960
+index 00000000..e7629603
 --- /dev/null
 +++ b/src/com/android/settings/security/securespaces/SecureAuthDuressSettings.java
 @@ -0,0 +1,233 @@
@@ -850,7 +850,7 @@ index 0000000..e762960
 +}
 diff --git a/src/com/android/settings/security/securespaces/SecureAuthDuressViewModel.java b/src/com/android/settings/security/securespaces/SecureAuthDuressViewModel.java
 new file mode 100644
-index 0000000..174daee
+index 00000000..174daee4
 --- /dev/null
 +++ b/src/com/android/settings/security/securespaces/SecureAuthDuressViewModel.java
 @@ -0,0 +1,249 @@
@@ -1105,7 +1105,7 @@ index 0000000..174daee
 +}
 diff --git a/src/com/android/settings/security/securespaces/SecureSpaceLockSettings.java b/src/com/android/settings/security/securespaces/SecureSpaceLockSettings.java
 new file mode 100644
-index 0000000..40ee371
+index 00000000..40ee3719
 --- /dev/null
 +++ b/src/com/android/settings/security/securespaces/SecureSpaceLockSettings.java
 @@ -0,0 +1,186 @@
@@ -1297,7 +1297,7 @@ index 0000000..40ee371
 +}
 diff --git a/src/com/android/settings/security/securespaces/SecureSpaceLockViewModel.java b/src/com/android/settings/security/securespaces/SecureSpaceLockViewModel.java
 new file mode 100644
-index 0000000..b803b3b
+index 00000000..b803b3b3
 --- /dev/null
 +++ b/src/com/android/settings/security/securespaces/SecureSpaceLockViewModel.java
 @@ -0,0 +1,151 @@
@@ -1454,7 +1454,7 @@ index 0000000..b803b3b
 +}
 diff --git a/src/com/android/settings/security/securespaces/SecureSpaceRepository.java b/src/com/android/settings/security/securespaces/SecureSpaceRepository.java
 new file mode 100644
-index 0000000..33e540a
+index 00000000..33e540a9
 --- /dev/null
 +++ b/src/com/android/settings/security/securespaces/SecureSpaceRepository.java
 @@ -0,0 +1,233 @@
@@ -1693,7 +1693,7 @@ index 0000000..33e540a
 +}
 diff --git a/src/com/android/settings/security/securespaces/SecureSpacesPreferenceController.java b/src/com/android/settings/security/securespaces/SecureSpacesPreferenceController.java
 new file mode 100644
-index 0000000..5a5d522
+index 00000000..b0ffb32c
 --- /dev/null
 +++ b/src/com/android/settings/security/securespaces/SecureSpacesPreferenceController.java
 @@ -0,0 +1,25 @@
@@ -1718,13 +1718,13 @@ index 0000000..5a5d522
 +    public int getAvailabilityStatus() {
 +        UserManager users = mContext.getSystemService(UserManager.class);
 +        return users.getUserHandle() == UserHandle.USER_SYSTEM && users.isAdminUser()
-+                && users.isUserTypeEnabled(UserManager.USER_TYPE_FULL_SECURE_SPACE)
++                && users.isUserTypeSupported(UserManager.USER_TYPE_FULL_SECURE_SPACE)
 +                ? AVAILABLE : DISABLED_FOR_USER;
 +    }
 +}
 diff --git a/src/com/android/settings/security/securespaces/SecureSpacesSettings.java b/src/com/android/settings/security/securespaces/SecureSpacesSettings.java
 new file mode 100644
-index 0000000..081d46b
+index 00000000..081d46b9
 --- /dev/null
 +++ b/src/com/android/settings/security/securespaces/SecureSpacesSettings.java
 @@ -0,0 +1,287 @@
@@ -2017,7 +2017,7 @@ index 0000000..081d46b
 +}
 diff --git a/src/com/android/settings/security/securespaces/SecureSpacesViewModel.java b/src/com/android/settings/security/securespaces/SecureSpacesViewModel.java
 new file mode 100644
-index 0000000..297d885
+index 00000000..297d8851
 --- /dev/null
 +++ b/src/com/android/settings/security/securespaces/SecureSpacesViewModel.java
 @@ -0,0 +1,162 @@
@@ -2184,7 +2184,7 @@ index 0000000..297d885
 +    }
 +}
 diff --git a/src/com/android/settings/users/MultiUserPreferenceController.java b/src/com/android/settings/users/MultiUserPreferenceController.java
-index 2eb57ec..c01d0e8 100644
+index 2eb57ecd..c01d0e87 100644
 --- a/src/com/android/settings/users/MultiUserPreferenceController.java
 +++ b/src/com/android/settings/users/MultiUserPreferenceController.java
 @@ -33,6 +33,12 @@ public class MultiUserPreferenceController extends BasePreferenceController {
@@ -2201,7 +2201,7 @@ index 2eb57ec..c01d0e8 100644
                  && !Utils.isMonkeyRunning()) ? AVAILABLE : UNSUPPORTED_ON_DEVICE;
      }
 diff --git a/src/com/android/settings/users/UserCapabilities.java b/src/com/android/settings/users/UserCapabilities.java
-index 1c4dd8a..45c79f0 100644
+index 48f3633f..534a5896 100644
 --- a/src/com/android/settings/users/UserCapabilities.java
 +++ b/src/com/android/settings/users/UserCapabilities.java
 @@ -66,6 +66,11 @@ public class UserCapabilities {
@@ -2217,10 +2217,10 @@ index 1c4dd8a..45c79f0 100644
          caps.mIsAdmin = myUserInfo.isAdmin();
          caps.mIsMain = myUserInfo.isMain();
 diff --git a/src/com/android/settings/users/UserSettings.java b/src/com/android/settings/users/UserSettings.java
-index 6a9bff3..7286960 100644
+index 9ab10054..b97b4dc4 100644
 --- a/src/com/android/settings/users/UserSettings.java
 +++ b/src/com/android/settings/users/UserSettings.java
-@@ -399,6 +399,8 @@ public class UserSettings extends SettingsPreferenceFragment
+@@ -403,6 +403,8 @@ public class UserSettings extends SettingsPreferenceFragment
          mUserCaps = UserCapabilities.create(activity);
          mUserManager = (UserManager) activity.getSystemService(Context.USER_SERVICE);
          if (!mUserCaps.mEnabled) {
@@ -2229,7 +2229,7 @@ index 6a9bff3..7286960 100644
              return;
          }
  
-@@ -1787,7 +1789,8 @@ public class UserSettings extends SettingsPreferenceFragment
+@@ -1859,7 +1861,8 @@ public class UserSettings extends SettingsPreferenceFragment
      int getRealUsersCount() {
          return (int) mUserManager.getUsers()
                  .stream()
@@ -2240,7 +2240,7 @@ index 6a9bff3..7286960 100644
      }
  
 diff --git a/tests/robotests/Android.bp b/tests/robotests/Android.bp
-index 4ebee9e..ab436d6 100644
+index 05394619..60d0b1a4 100644
 --- a/tests/robotests/Android.bp
 +++ b/tests/robotests/Android.bp
 @@ -11,6 +11,9 @@ package {
@@ -2270,7 +2270,7 @@ index 4ebee9e..ab436d6 100644
      srcs: [
 diff --git a/tests/robotests/src/com/android/settings/security/securespaces/SecureAuthDuressViewModelTest.java b/tests/robotests/src/com/android/settings/security/securespaces/SecureAuthDuressViewModelTest.java
 new file mode 100644
-index 0000000..b31fe3b
+index 00000000..b31fe3ba
 --- /dev/null
 +++ b/tests/robotests/src/com/android/settings/security/securespaces/SecureAuthDuressViewModelTest.java
 @@ -0,0 +1,224 @@
@@ -2500,7 +2500,7 @@ index 0000000..b31fe3b
 +}
 diff --git a/tests/robotests/src/com/android/settings/security/securespaces/SecureSpaceLockViewModelTest.java b/tests/robotests/src/com/android/settings/security/securespaces/SecureSpaceLockViewModelTest.java
 new file mode 100644
-index 0000000..98efdaa
+index 00000000..98efdaa5
 --- /dev/null
 +++ b/tests/robotests/src/com/android/settings/security/securespaces/SecureSpaceLockViewModelTest.java
 @@ -0,0 +1,163 @@
@@ -2669,7 +2669,7 @@ index 0000000..98efdaa
 +}
 diff --git a/tests/robotests/src/com/android/settings/security/securespaces/SecureSpaceRepositoryTest.java b/tests/robotests/src/com/android/settings/security/securespaces/SecureSpaceRepositoryTest.java
 new file mode 100644
-index 0000000..7d39c44
+index 00000000..7d39c441
 --- /dev/null
 +++ b/tests/robotests/src/com/android/settings/security/securespaces/SecureSpaceRepositoryTest.java
 @@ -0,0 +1,172 @@
@@ -2847,7 +2847,7 @@ index 0000000..7d39c44
 +}
 diff --git a/tests/robotests/src/com/android/settings/security/securespaces/SecureSpacesViewModelTest.java b/tests/robotests/src/com/android/settings/security/securespaces/SecureSpacesViewModelTest.java
 new file mode 100644
-index 0000000..60fa6a3
+index 00000000..60fa6a3e
 --- /dev/null
 +++ b/tests/robotests/src/com/android/settings/security/securespaces/SecureSpacesViewModelTest.java
 @@ -0,0 +1,161 @@

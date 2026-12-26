@@ -7,9 +7,47 @@ kept as patches so the tree can be `repo sync`'d freely and re-patched
 afterwards. Driven by `apply.sh`.
 
 ```sh
-git clone -b evolution-cnb-onyx618 https://github.com/Loukious/crdroid_onyx_patches /tmp/patches
+git clone -b evolution-cnb-q2-onyx618 https://github.com/Loukious/crdroid_onyx_patches /tmp/patches
 /tmp/patches/apply.sh /path/to/rom
 ```
+
+## QPR2 branch
+
+This branch targets Evolution X **`cnb-q2`** (Android 17 QPR2, `lineage-24.2`,
+release `cp4a`) with `local_manifests_onyx:evolution-cnb-q2` and the `cnb-q2`
+branch of the Link to PC vendor project. `evolution-cnb-onyx618` stays on `cnb`.
+Sections below that mention `cnb` or `bp4a` describe the original integration.
+
+Every patch was rebuilt as a commit on its old upstream base and cherry-picked
+onto QPR2, so conflicts were resolved as 3-way merges. Notable adaptations:
+
+- `0004`: QPR2 added its own per-user auth result. Its `userId`/`UserAuthResult`
+  are used, keeping the stricter rules (bound attempt user, no dismissal on an
+  early match, rejection after a user switch or identity mismatch).
+- `0005`: merged with QPR2's previous-credential support in LockSettingsService.
+- `0013`: the data usage fix moved to upstream's new `DataUsage.kt`.
+- `0018`: uses `AutoBrightnessConfigData` and the reworked `RampAnimator`.
+- `external_wpa_supplicant_8/0001` replaces the former MoWA supplicant fork, which
+  was this single commit.
+
+- `device_xiaomi_onyx/0033`: QPR2 renamed the NXP Weaver V2 service. The binary and
+  its SELinux label must change together, or credential-encrypted data cannot unlock.
+- `device_xiaomi_onyx/0032`: keeps the vendor Wi-Fi Display stack instead of the new
+  open-source `hardware/lineage/wfd`, which also defines `WfdCommon`.
+- `build_soong/0003`: install paths are matched by component, so `etc/firmware-notices`
+  is not mistaken for `etc/firmware`.
+- `packages_apps_Dialer/0001`: shows the AOSP dialer's record button in every country. Upstream
+  hides it unless the current network's country is on a built-in allow list.
+- `packages_apps_LunarisDolby/0001`: Material 3 1.5 API changes. The upstream `17.0` branch
+  is a redesign that still has one of them.
+- `hardware_qcom-caf_sm8750_display_core/0001`, `hardware_xiaomi/0002`: includes that libc++
+  no longer pulls in indirectly.
+- `scripts/vendor_xiaomi_onyx/0001`: moves `libwfdservice` to audio common types V6.
+
+Retired because QPR2 contains or obsoletes them: `frameworks_base` `0012`, `0021`,
+`0022`; the audio HAL ACN mask patch; `vendor_xiaomi_onyx/0003` (V5 types); `packages_modules_Bluetooth/0002`
+(profile attributions, now declared upstream); both LHDC aconfig patches (the flags are gone
+and LHDC is unconditional). `gen-patches.sh` is not ported and refuses to run.
 
 The repo name still says `crdroid` because renaming it would break every URL
 that references it; the contents target Evolution X `cnb` / Android 17. The
@@ -237,9 +275,7 @@ needing them tracked separately.
 
 ```
 patches/bionic/                               0001-exempt-permissioncontroller-from-rom-hiding
-patches/build_release/                        0001-lhdc-aconfig-flag
 patches/device_xiaomi_onyx/                   0001-vendor-extra-kernel-hook
-                                              0002-release-config-bp4a
                                               0003-lhdc-aptx-props-and-blob-fixups
                                               0005-firmware-g303-cn305-hybrid
                                               0016-enable-device-as-webcam
@@ -249,6 +285,7 @@ patches/device_xiaomi_onyx/                   0001-vendor-extra-kernel-hook
                                               0025-enable-stock-auto-brightness
                                               0031-list-qcc-dme-engine
 patches/external_iw/                         0001-vendor-nested-data-option
+patches/external_wpa_supplicant_8/            0001-hostapd-ht40-minus-channels-169-177
 patches/frameworks_base/                      0001-gesture-navbar-space
                                               0003-secure-spaces-full-user-type
                                               0004-authentication-user-identity
@@ -259,7 +296,6 @@ patches/frameworks_base/                      0001-gesture-navbar-space
                                               0009-secure-space-entry-coordinator
                                               0010-secure-space-fingerprint-routing
                                               0011-trickystore-current-user-identity
-                                              0012-fix-notification-blur-inflation-thread
                                               0013-fix-wifi-data-usage-query
                                               0014-pool-notification-history-strings
                                               0018-stock-onyx-auto-brightness
@@ -276,7 +312,6 @@ patches/packages_apps_Settings/               0001-gesture-navbar-space-ui
 patches/packages_apps_Updater/                0001-self-hosted-ota-url
 patches/packages_modules_adb/                 0001-fix-functionfs-os-descriptor-bcd-version
 patches/packages_modules_Bluetooth/           0001-lhdc-v5-qti-offload
-                                              0002-declare-profile-attributions
 patches/system_security/                      0001-secure-auth-biometric-user-scope
 patches/system_vold/                          0001-secure-auth-key-erasure
 patches/vendor_gms/                           0001-keep-aosp-dialer
@@ -423,7 +458,7 @@ Rebased and round-trip verified against the synced Evolution X `cnb` tree:
 The current layered tree has already been rebased and focused-build validated;
 there is no remaining Android 16 patch-application step before the product build.
 
-`device_xiaomi_onyx/0002-release-config-bp4a` is **not** droppable, contrary to
+On `cnb` (not `cnb-q2`), the device release-config patch is **not** droppable, contrary to
 what this file said earlier. It is what turns the LHDC aconfig flags on for the
 `bp4a` release — `lhdc_codec_support` and `a2dp_lhdc_api` to `ENABLED` /
 `READ_ONLY` — via `configs/release/release_config_map.textproto` plus

@@ -1,0 +1,12 @@
+diff --git a/snapalloc/SnapAllocCore.h b/snapalloc/SnapAllocCore.h
+index 0ff10b7..8a382e8 100644
+--- a/snapalloc/SnapAllocCore.h
++++ b/snapalloc/SnapAllocCore.h
+@@ -12,6 +12,7 @@
+ #include "SnapTestAllocator.h"
+ #include "SnapTypes.h"
+ 
++#include <atomic>
+ #include <map>
+ #include <vector>
+ 

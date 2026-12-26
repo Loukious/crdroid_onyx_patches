@@ -1,0 +1,14 @@
+diff --git a/lineage_onyx.mk b/lineage_onyx.mk
+index 748b094..2684511 100644
+--- a/lineage_onyx.mk
++++ b/lineage_onyx.mk
+@@ -7,6 +7,9 @@
+ $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit_only.mk)
+ $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
+ 
++# Use the Qualcomm Wi-Fi Display stack from the vendor tree, not hardware/lineage/wfd.
++TARGET_PROVIDES_WFD := true
++
+ # Inherit some common PixelOS stuff.
+ $(call inherit-product, vendor/lineage/config/common_full_phone.mk)
+ TARGET_SCREEN_WIDTH := 1080

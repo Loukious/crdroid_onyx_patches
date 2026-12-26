@@ -1,42 +1,22 @@
 diff --git a/res/values/strings.xml b/res/values/strings.xml
-index f02efb9..896e122 100644
+index 7537f053..ff2c45e6 100644
 --- a/res/values/strings.xml
 +++ b/res/values/strings.xml
-@@ -15597,4 +15597,9 @@
-     <!-- Search keywords for Human interface device access setting -->
-     <string name="keywords_access_hid">hid, human, access, device</string>
-     <!-- Access HID end -->
+@@ -16929,4 +16929,9 @@
+     <string name="ras_store_description_text">This app store is registered with Android and can install and manage apps on your device. Any app reviews, downloads and updates are managed by the developer.</string>
+     <!-- Learn more text shown on the footer link for registered app stores. [CHAR LIMIT=60] -->
+     <string name="ras_store_learn_more_text">Learn more about registered app stores</string>
 +
 +    <!-- Errors shown when removing the personal screen lock. -->
 +    <string name="lock_credential_removal_failed">Couldn’t remove your screen lock. Your current screen lock is still set.</string>
 +    <string name="lock_credential_removal_pin_required">A PIN or password is required for this screen lock.</string>
 +    <string name="lock_credential_removal_duress_required">Remove your duress credentials in Security settings before removing your personal screen lock.</string>
  </resources>
-diff --git a/tests/robotests/Android.bp b/tests/robotests/Android.bp
-index 4ebee9e..a3e72c3 100644
---- a/tests/robotests/Android.bp
-+++ b/tests/robotests/Android.bp
-@@ -125,6 +125,15 @@ android_robolectric_test {
-     strict_mode: false,
- }
- 
-+android_robolectric_test {
-+    name: "SettingsCredentialRemovalRoboTests",
-+    srcs: ["credentialremoval/ChooseLockGenericCredentialRemovalTest.java"],
-+    static_libs: ["mockito-robolectric-prebuilt"],
-+    associates: ["Settings-core"],
-+    instrumentation_for: "SettingsRoboTestStub",
-+    strict_mode: false,
-+}
-+
- java_library {
-     name: "DSAutoRotateSetting-testutils",
-     srcs: [
 diff --git a/src/com/android/settings/password/ChooseLockGeneric.java b/src/com/android/settings/password/ChooseLockGeneric.java
-index 1d7ae32..dfda561 100644
+index 4aa88472..9a38a423 100644
 --- a/src/com/android/settings/password/ChooseLockGeneric.java
 +++ b/src/com/android/settings/password/ChooseLockGeneric.java
-@@ -977,8 +977,9 @@ public class ChooseLockGeneric extends SettingsActivity {
+@@ -1105,8 +1105,9 @@ public class ChooseLockGeneric extends SettingsActivity {
                  if (mUserPassword != null) {
                      // No need to call setLockCredential if the user currently doesn't
                      // have a password
@@ -48,7 +28,7 @@ index 1d7ae32..dfda561 100644
                  }
                  mLockPatternUtils.setLockScreenDisabled(disabled, mUserId);
                  getActivity().setResult(Activity.RESULT_OK);
-@@ -987,6 +988,33 @@ public class ChooseLockGeneric extends SettingsActivity {
+@@ -1117,6 +1118,33 @@ public class ChooseLockGeneric extends SettingsActivity {
              }
          }
  
@@ -82,9 +62,29 @@ index 1d7ae32..dfda561 100644
          private Intent getIntentForUnlockMethod(int quality) {
              Intent intent = null;
              if (quality >= DevicePolicyManager.PASSWORD_QUALITY_MANAGED) {
+diff --git a/tests/robotests/Android.bp b/tests/robotests/Android.bp
+index 60d0b1a4..cfd13aa5 100644
+--- a/tests/robotests/Android.bp
++++ b/tests/robotests/Android.bp
+@@ -143,6 +143,15 @@ android_robolectric_test {
+     strict_mode: false,
+ }
+ 
++android_robolectric_test {
++    name: "SettingsCredentialRemovalRoboTests",
++    srcs: ["credentialremoval/ChooseLockGenericCredentialRemovalTest.java"],
++    static_libs: ["mockito-robolectric-prebuilt"],
++    associates: ["Settings-core"],
++    instrumentation_for: "SettingsRoboTestStub",
++    strict_mode: false,
++}
++
+ java_library {
+     name: "DSAutoRotateSetting-testutils",
+     srcs: [
 diff --git a/tests/robotests/credentialremoval/ChooseLockGenericCredentialRemovalTest.java b/tests/robotests/credentialremoval/ChooseLockGenericCredentialRemovalTest.java
 new file mode 100644
-index 0000000..9ceb151
+index 00000000..9ceb1515
 --- /dev/null
 +++ b/tests/robotests/credentialremoval/ChooseLockGenericCredentialRemovalTest.java
 @@ -0,0 +1,111 @@

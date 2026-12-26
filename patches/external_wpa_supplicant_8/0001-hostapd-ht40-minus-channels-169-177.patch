@@ -1,0 +1,100 @@
+From da80a51e2d1dc637adc30b9abb9349942fc8c667 Mon Sep 17 00:00:00 2001
+From: Loukious <24696530+Loukious@users.noreply.github.com>
+Date: Fri, 9 Oct 2026 21:41:22 +0100
+Subject: [PATCH] hostapd: select HT40 minus for fixed channels 169 and 177
+
+AIDL fixed-channel configurations always emitted HT40 plus. With 80 MHz requested, channel 169 fell back to 20 MHz and channel 177 selected missing secondary channel 181 and failed before firmware startup. Use secondary direction -1 and emit HT40 minus for these upper primaries, preserving 20 MHz, ACS and other bands/channels.
+
+Source-fragment tests cover 150 boundary cases. The compiled daemon starts local-only APs at 80 MHz on 169/173/177, centered at 5855 MHz, on the Onyx lab driver.
+
+Change-Id: I1eaf31f8803e6baf7cada5b42120881438f05d4a
+---
+ hostapd/aidl/hostapd.cpp | 15 ++++++++++++
+ tests/test-aidl-5dot9.py | 49 ++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 64 insertions(+)
+ create mode 100644 tests/test-aidl-5dot9.py
+
+diff --git a/hostapd/aidl/hostapd.cpp b/hostapd/aidl/hostapd.cpp
+index 758c9b9..6b629f4 100644
+--- a/hostapd/aidl/hostapd.cpp
++++ b/hostapd/aidl/hostapd.cpp
+@@ -811,6 +811,21 @@ std::string CreateHostapdConfig(
+ 				sec_channel = -1;
+ 			}
+ 		}
++		/* 169 and 177 are upper primaries of their 40 MHz pairs.
++		 * HT40+ makes 169 fall back to HT20 and points 177 at channel 181,
++		 * which is outside the supported 5 GHz channel list. Keep the
++		 * operating class and emitted HT capability in agreement.
++		 */
++		if (band == band5Ghz && sec_channel &&
++		    (channelParams.channel == 169 || channelParams.channel == 177)) {
++			sec_channel = -1;
++			const std::string ht40_plus = "ht_capab=[HT40+]";
++			auto offset = ht_cap_vht_oper_he_oper_eht_oper_chwidth_as_string.find(ht40_plus);
++			if (offset != std::string::npos) {
++				ht_cap_vht_oper_he_oper_eht_oper_chwidth_as_string.replace(
++					offset, ht40_plus.size(), "ht_capab=[HT40-]");
++			}
++		}
+ 		mode = ieee80211_freq_to_channel_ext(freq, sec_channel, chanwidth, &op_class,
+ 						     &chan);
+ 		if (mode == NUM_HOSTAPD_MODES) {
+diff --git a/tests/test-aidl-5dot9.py b/tests/test-aidl-5dot9.py
+new file mode 100644
+index 0000000..6e316b4
+--- /dev/null
++++ b/tests/test-aidl-5dot9.py
+@@ -0,0 +1,49 @@
++#!/usr/bin/env python3
++"""Compile the fixed-channel AIDL fragment and check primary direction/scope."""
++from pathlib import Path
++import subprocess
++import tempfile
++
++root = Path(__file__).resolve().parents[1]
++source = (root / 'hostapd/aidl/hostapd.cpp').read_text()
++start = source.index('\t\tif (band == band5Ghz && sec_channel &&')
++opening = source.index('{', start)
++depth = 0
++for end in range(opening, len(source)):
++    depth += (source[end] == '{') - (source[end] == '}')
++    if not depth:
++        fragment = source[start:end + 1]
++        break
++program = r'''
++#include <string>
++#include <cassert>
++#include <cstdio>
++static void configure(int band, int channel, int &sec_channel, std::string &config) {
++ const int band5Ghz = 2;
++ struct { int channel; } channelParams{channel};
++ auto &ht_cap_vht_oper_he_oper_eht_oper_chwidth_as_string = config;
++''' + fragment + r'''
++}
++int main() {
++ for (int band: {1,2,4,8,3}) for (int channel: {1,9,14,149,153,165,169,173,177,181})
++ for (int secondary: {0,1,-1}) {
++  int actual=secondary;
++  const std::string before = secondary ? "ht_capab=[HT40+]\nvht_oper_chwidth=1\nhe_oper_chwidth=1\n"
++                                       : "vht_oper_chwidth=0\nhe_oper_chwidth=0\n";
++  auto config=before;
++  configure(band,channel,actual,config);
++  if(band==2 && secondary && (channel==169 || channel==177)) {
++   assert(actual==-1);
++   assert(channel+4*actual==(channel==169?165:173));
++   assert(config=="ht_capab=[HT40-]\nvht_oper_chwidth=1\nhe_oper_chwidth=1\n");
++  } else { assert(actual==secondary); assert(config==before); }
++ }
++ puts("150 cases: upper primary direction, 20 MHz, other channels/bands and preserved VHT/HE: OK");
++}
++'''
++with tempfile.TemporaryDirectory() as directory:
++    path = Path(directory)
++    (path / 'test.cpp').write_text(program)
++    subprocess.run(['g++', '-std=c++17', '-Wall', '-Wextra', '-Werror',
++                    '-fsanitize=undefined', str(path / 'test.cpp'), '-o', str(path / 'test')], check=True)
++    subprocess.run([str(path / 'test')], check=True)
+-- 
+2.53.0
+

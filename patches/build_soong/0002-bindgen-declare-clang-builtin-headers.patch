@@ -1,21 +1,24 @@
 diff --git a/rust/bindgen.go b/rust/bindgen.go
+index d235827..8c328e3 100644
 --- a/rust/bindgen.go
 +++ b/rust/bindgen.go
-@@ -64,5 +64,8 @@ var (
+@@ -62,6 +62,9 @@ var (
+ 		"${cc_config.ClangBase}/${bindgenHostPrebuiltTag}/${bindgenClangVersion}/bin/clang")
  	_ = pctx.SourcePathVariable("bindgenLibClang",
  		"${cc_config.ClangBase}/${bindgenHostPrebuiltTag}/${bindgenClangVersion}/${bindgenClangLibdir}")
 +	_ = pctx.SourcePathVariable("bindgenClangBuiltinHeaders",
 +		"${cc_config.ClangBase}/${bindgenHostPrebuiltTag}/${bindgenClangVersion}/"+
 +			"${bindgenClangLibdir}clang/22/include")
  
- 	//TODO(ivanlozano) Switch this to RuleBuilder
- 	//
-@@ -72,6 +75,7 @@ var (
+ 	bindgenPostprocess = pctx.HostTool("bindgen_postprocess")
+ 
+@@ -73,7 +76,8 @@ var (
  		blueprint.RuleParams{
- 			Command: "CLANG_PATH=$bindgenClang LIBCLANG_PATH=$bindgenLibClang RUSTFMT=${config.RustBin}/rustfmt " +
--				"$cmd $flags $$(cat $flagfiles) $in -o $out -- -MD -MF $out.d $cflags",
-+				"$cmd $flags $$(cat $flagfiles) $in -o $out -- -MD -MF $out.d $cflags " +
-+				"-isystem $bindgenClangBuiltinHeaders",
+ 			Command2: blueprint.NewCommand(
+ 				"CLANG_PATH=$bindgenClang LIBCLANG_PATH=$bindgenLibClang RUSTFMT=${config.RustBin}/rustfmt ",
+-				"$cmd $flags $$(cat $flagfiles) $in -o $out -- -MD -MF $out.d $cflags && ",
++				"$cmd $flags $$(cat $flagfiles) $in -o $out -- -MD -MF $out.d $cflags ",
++				"-isystem $bindgenClangBuiltinHeaders && ",
+ 				bindgenPostprocess, " '$outputStaticFunctionsFile' '$wrapperFile'",
+ 			),
  			CommandDeps:     []string{"$cmd"},
- 			Deps:            blueprint.DepsGCC,
- 			Depfile:         "$out.d",

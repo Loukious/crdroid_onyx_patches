@@ -1,0 +1,26 @@
+diff --git a/src/org/lunaris/dolby/ui/components/FloatingNavToolbar.kt b/src/org/lunaris/dolby/ui/components/FloatingNavToolbar.kt
+index 766dbb3..37a33c7 100644
+--- a/src/org/lunaris/dolby/ui/components/FloatingNavToolbar.kt
++++ b/src/org/lunaris/dolby/ui/components/FloatingNavToolbar.kt
+@@ -143,7 +143,7 @@ private fun NavToolbarItem(
+             checkedContainerColor = primaryColor,
+             checkedContentColor = onPrimaryColor
+         ),
+-        shapes = ToggleButtonDefaults.shapes(
++        shapes = ToggleButtonShapes(
+             androidx.compose.foundation.shape.CircleShape,
+             androidx.compose.foundation.shape.CircleShape,
+             androidx.compose.foundation.shape.CircleShape
+diff --git a/src/org/lunaris/dolby/ui/screens/ModernEqualizerScreen.kt b/src/org/lunaris/dolby/ui/screens/ModernEqualizerScreen.kt
+index e147624..483abee 100644
+--- a/src/org/lunaris/dolby/ui/screens/ModernEqualizerScreen.kt
++++ b/src/org/lunaris/dolby/ui/screens/ModernEqualizerScreen.kt
+@@ -893,7 +893,7 @@ fun ModernPresetSelector(
+             Surface(
+                 modifier = Modifier
+                     .fillMaxWidth()
+-                    .menuAnchor(),
++                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                 shape = MaterialTheme.shapes.large,
+                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+             ) {

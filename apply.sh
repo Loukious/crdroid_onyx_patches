@@ -93,11 +93,13 @@ declare -A PROJECT=(
     [device_xiaomi_onyx-miuicamera]="device/xiaomi/onyx-miuicamera"
     [device_qcom_sepolicy_vndr_sm8750]="device/qcom/sepolicy_vndr/sm8750"
     [external_iw]="external/iw"
+    [external_wpa_supplicant_8]="external/wpa_supplicant_8"
     [frameworks_base]="frameworks/base"
     [frameworks_native]="frameworks/native"
     [frameworks_opt_telephony]="frameworks/opt/telephony"
     [hardware_nxp_nfc]="hardware/nxp/nfc"
     [hardware_qcom-caf_sm8750_audio_primary-hal]="hardware/qcom-caf/sm8750/audio/primary-hal"
+    [hardware_qcom-caf_sm8750_display_core]="hardware/qcom-caf/sm8750/display/core"
     [hardware_xiaomi]="hardware/xiaomi"
     [kernel_platform_kernel-6.18]="kernel/platform/kernel-6.18"
     [kernel_xiaomi_sm8735]="kernel/xiaomi/sm8735"
@@ -105,6 +107,8 @@ declare -A PROJECT=(
     [kernel_xiaomi_onyx-wlan]="kernel/xiaomi/onyx-wlan"
     [lineage-sdk]="lineage-sdk"
     [packages_apps_Evolver]="packages/apps/Evolver"
+    [packages_apps_Dialer]="packages/apps/Dialer"
+    [packages_apps_LunarisDolby]="packages/apps/LunarisDolby"
     [packages_apps_Settings]="packages/apps/Settings"
     [packages_apps_Updater]="packages/apps/Updater"
     [packages_modules_adb]="packages/modules/adb"
@@ -173,7 +177,6 @@ apply_patches() {
             case "$key/$n" in
                 frameworks_base/000[3-9]-*|frameworks_base/0010-*|\
                 kernel_platform_kernel-6.18/0001-sandbox-feature-rom-builds.patch|\
-                frameworks_base/0012-fix-notification-blur-inflation-thread.patch|\
                 frameworks_base/0013-fix-wifi-data-usage-query.patch|\
                 frameworks_base/0014-pool-notification-history-strings.patch|\
                 frameworks_native/0001-surfaceflinger-default-unknown-sdr-yuv-to-bt709.patch|\

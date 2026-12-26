@@ -1,3 +1,5 @@
+Retired on `cnb-q2`: Android 17 QPR2 declares both attributions itself.
+
 Bluetooth's internal GATT clients set attribution tags that its manifest does
 not declare. The November 7 Onyx log capture contains 51 instances of
 `attributionTag BatteryService not declared in manifest of com.android.bluetooth`.

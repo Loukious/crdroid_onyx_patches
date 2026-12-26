@@ -40,7 +40,7 @@ for d in $INDEX_DIRS; do [ -d "$d" ] && dirs+=("$d"); done
 
 # --- 1. index every declared simple name -------------------------------------
 {
-  grep -rhoE '(class|interface|object|enum class|typealias|annotation class|@interface) +[A-Za-z_][A-Za-z0-9_]*' \
+  grep -rhoE '(class|record|interface|object|enum class|typealias|annotation class|@interface) +[A-Za-z_][A-Za-z0-9_]*' \
     --include=*.kt --include=*.java "${dirs[@]}" 2>/dev/null | awk '{print $NF}'
   # AIDL interfaces are defined in .aidl source files and are compiled into
   # Java interfaces by Soong. Previous checks ignored them, falsely claiming

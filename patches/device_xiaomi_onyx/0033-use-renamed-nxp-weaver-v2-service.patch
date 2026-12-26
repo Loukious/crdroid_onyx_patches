@@ -1,0 +1,23 @@
+--- a/device.mk
++++ b/device.mk
+@@ -269,7 +269,7 @@
+ PRODUCT_PACKAGES += \
+     android.hardware.authsecret-service.nxp \
+     android.hardware.security.keymint3-service.strongbox.nxp \
+-    android.hardware.weaver-service.nxp
++    android.hardware.weaver2-service.nxp
+ 
+ PRODUCT_PACKAGES += \
+     android.hardware.hardware_keystore_V3.xml
+--- a/sepolicy/vendor/file_contexts
++++ b/sepolicy/vendor/file_contexts
+@@ -72,6 +72,9 @@
+ /mnt/vendor/persist/goodix(/.*)? u:object_r:fingerprint_vendor_data_file:s0
+ /vendor/bin/hw/android\.hardware\.biometrics\.fingerprint-service\.xiaomi u:object_r:hal_fingerprint_default_exec:s0
+ 
++# Weaver: QPR2 renamed the NXP V2 service; sm8750 policy only labels the old name.
++/vendor/bin/hw/android\.hardware\.weaver2-service\.nxp u:object_r:vendor_hal_weaver_default_exec:s0
++
+ # GNSS
+ /(odm|vendor|vendor/odm|system/vendor/odm)/bin/hw/android\.hardware\.gnss.*-service-qti u:object_r:vendor_hal_gnss_qti_exec:s0
+ 

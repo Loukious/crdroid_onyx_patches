@@ -1,10 +1,10 @@
 diff --git a/Android.bp b/Android.bp
-index 3d03e90009f34..1a7653812380a 100644
+index c0f96b12b7e2..d83981164c6f 100644
 --- a/Android.bp
 +++ b/Android.bp
-@@ -804,3 +804,13 @@ filegroup {
-         "docs/docs-samples-redirect.html",
-     ],
+@@ -863,3 +863,13 @@ aidl_interface {
+         },
+     },
  }
 +
 +// Custom platform protocol classes needed by the focused Robolectric tests' stable SDK jar.
@@ -17,36 +17,36 @@ index 3d03e90009f34..1a7653812380a 100644
 +    visibility: ["//frameworks/base/packages/SystemUI:__pkg__"],
 +}
 diff --git a/packages/SystemUI/compose/features/src/com/android/systemui/bouncer/ui/composable/BouncerOverlay.kt b/packages/SystemUI/compose/features/src/com/android/systemui/bouncer/ui/composable/BouncerOverlay.kt
-index 9437290df6905..9962ac1dc7477 100644
+index 738c86faa205..1eb9b043280b 100644
 --- a/packages/SystemUI/compose/features/src/com/android/systemui/bouncer/ui/composable/BouncerOverlay.kt
 +++ b/packages/SystemUI/compose/features/src/com/android/systemui/bouncer/ui/composable/BouncerOverlay.kt
-@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.union
+@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.union
  import androidx.compose.foundation.layout.windowInsetsPadding
  import androidx.compose.foundation.overscroll
  import androidx.compose.material3.MaterialTheme
 +import androidx.compose.runtime.collectAsState
 +import androidx.compose.ui.zIndex
  import androidx.compose.runtime.Composable
- import androidx.compose.runtime.CompositionLocalProvider
  import androidx.compose.runtime.DisposableEffect
-@@ -36,6 +38,8 @@ import androidx.compose.runtime.LaunchedEffect
- import androidx.compose.runtime.derivedStateOf
+ import androidx.compose.runtime.LaunchedEffect
+@@ -37,6 +39,8 @@ import androidx.compose.runtime.derivedStateOf
  import androidx.compose.runtime.getValue
  import androidx.compose.runtime.remember
+ import androidx.compose.ui.Alignment
 +import androidx.compose.ui.viewinterop.AndroidView
 +import androidx.constraintlayout.widget.ConstraintLayout
  import androidx.compose.ui.Modifier
- import androidx.compose.ui.graphics.Color
- import androidx.compose.ui.graphics.RectangleShape
-@@ -131,6 +135,7 @@ private fun ContentScope.BouncerOverlay(
-     modifier: Modifier = Modifier,
- ) {
-     val backgroundColor = viewModel.backgroundColor
+ import androidx.compose.ui.draw.shadow
+ import androidx.compose.ui.focus.onFocusChanged
+@@ -183,6 +187,7 @@ private fun ContentScope.BouncerOverlay(
+                 }
+             )
+         }
 +    val secondaryPolicyVisible by viewModel.secondaryPolicyVisible.collectAsState()
  
      DisposableEffect(Unit) { onDispose { viewModel.onUiDestroyed() } }
-     val containerLayout = calculateContainerLayout()
-@@ -175,6 +180,15 @@ private fun ContentScope.BouncerOverlay(
+     val insets =
+@@ -242,6 +247,15 @@ private fun ContentScope.BouncerOverlay(
                      // No-op if containerization is enabled as insets will be already consumed.
                      .windowInsetsPadding(insets),
              )
@@ -60,14 +60,14 @@ index 9437290df6905..9962ac1dc7477 100644
 +                update = { viewModel.registerSecondaryPolicyHost(it) },
 +            )
          }
-     }
- }
+         if (viewModel.isFaceAuthRetryButtonSupported) {
+             FaceAuthRetryButton(
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/domain/interactor/FromLockscreenLegacyBouncerTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/domain/interactor/FromLockscreenLegacyBouncerTest.kt
 new file mode 100644
-index 0000000000000..99abe2970a2ac
+index 000000000000..fe23417d1a50
 --- /dev/null
 +++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/domain/interactor/FromLockscreenLegacyBouncerTest.kt
-@@ -0,0 +1,188 @@
+@@ -0,0 +1,184 @@
 +/*
 + * Copyright (C) 2026 The Android Open Source Project
 + *
@@ -91,8 +91,6 @@ index 0000000000000..99abe2970a2ac
 +import androidx.test.filters.SmallTest
 +import com.android.systemui.SysuiTestCase
 +import com.android.systemui.bouncer.domain.interactor.PrimaryBouncerInteractor
-+import com.android.systemui.communal.domain.interactor.communalSceneInteractor
-+import com.android.systemui.communal.domain.interactor.communalSettingsInteractor
 +import com.android.systemui.flags.DisableSceneContainer
 +import com.android.systemui.keyguard.data.repository.fakeKeyguardTransitionRepository
 +import com.android.systemui.keyguard.shared.model.KeyguardState
@@ -149,8 +147,6 @@ index 0000000000000..99abe2970a2ac
 +                keyguardInteractor = kosmos.keyguardInteractor,
 +                shadeRepository = shade,
 +                powerInteractor = kosmos.powerInteractor,
-+                communalSettingsInteractor = kosmos.communalSettingsInteractor,
-+                communalSceneInteractor = kosmos.communalSceneInteractor,
 +                swipeToDismissInteractor = kosmos.swipeToDismissInteractor,
 +                keyguardOcclusionInteractor = kosmos.keyguardOcclusionInteractor,
 +                primaryBouncerInteractor = bouncer,
@@ -257,7 +253,7 @@ index 0000000000000..99abe2970a2ac
 +    }
 +}
 diff --git a/packages/SystemUI/src/com/android/keyguard/AdminSecondaryLockScreenController.java b/packages/SystemUI/src/com/android/keyguard/AdminSecondaryLockScreenController.java
-index 58bbdeb35ea08..6b529f0a41dda 100644
+index 58bbdeb35ea0..6b529f0a41dd 100644
 --- a/packages/SystemUI/src/com/android/keyguard/AdminSecondaryLockScreenController.java
 +++ b/packages/SystemUI/src/com/android/keyguard/AdminSecondaryLockScreenController.java
 @@ -59,64 +59,77 @@ public class AdminSecondaryLockScreenController {
@@ -447,7 +443,7 @@ index 58bbdeb35ea08..6b529f0a41dda 100644
                  hide();
              }
 diff --git a/packages/SystemUI/src/com/android/keyguard/KeyguardInputViewController.java b/packages/SystemUI/src/com/android/keyguard/KeyguardInputViewController.java
-index 9ebe2f8c4c1dc..ac0842096f5bc 100644
+index 9ebe2f8c4c1d..ac0842096f5b 100644
 --- a/packages/SystemUI/src/com/android/keyguard/KeyguardInputViewController.java
 +++ b/packages/SystemUI/src/com/android/keyguard/KeyguardInputViewController.java
 @@ -216,6 +216,20 @@ public abstract class KeyguardInputViewController<T extends KeyguardInputView>
@@ -500,7 +496,7 @@ index 9ebe2f8c4c1dc..ac0842096f5bc 100644
                  return new KeyguardSimPinViewController((KeyguardSimPinView) keyguardInputView,
                          mKeyguardUpdateMonitor, securityMode, mLockPatternUtils,
 diff --git a/packages/SystemUI/src/com/android/keyguard/KeyguardSecurityContainerController.java b/packages/SystemUI/src/com/android/keyguard/KeyguardSecurityContainerController.java
-index c7d93d79d1ec3..127afbbf5c1ac 100644
+index 73d6206278aa..208eafb45dae 100644
 --- a/packages/SystemUI/src/com/android/keyguard/KeyguardSecurityContainerController.java
 +++ b/packages/SystemUI/src/com/android/keyguard/KeyguardSecurityContainerController.java
 @@ -88,6 +88,7 @@ import com.android.systemui.classifier.FalsingA11yDelegate;
@@ -510,8 +506,8 @@ index c7d93d79d1ec3..127afbbf5c1ac 100644
 +import com.android.systemui.deviceentry.domain.interactor.DeviceEntryHapticsInteractor;
  import com.android.systemui.deviceentry.domain.interactor.DeviceEntryInteractor;
  import com.android.systemui.flags.FeatureFlags;
- import com.android.systemui.keyguard.KeyguardWmStateRefactor;
-@@ -250,6 +251,7 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
+ import com.android.systemui.keyguard.domain.interactor.KeyguardDismissTransitionInteractor;
+@@ -248,6 +249,7 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
          @Override
          public boolean dismiss(boolean authenticated, int targetId,
                  boolean bypassSecondaryLockScreen, SecurityMode expectedSecurityMode) {
@@ -519,7 +515,7 @@ index c7d93d79d1ec3..127afbbf5c1ac 100644
              return showNextSecurityScreenOrFinish(
                      authenticated, targetId, bypassSecondaryLockScreen, expectedSecurityMode);
          }
-@@ -338,6 +340,7 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
+@@ -336,6 +338,7 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
  
          @Override
          public void onCancelClicked() {
@@ -527,7 +523,7 @@ index c7d93d79d1ec3..127afbbf5c1ac 100644
              mViewMediatorCallback.onCancelClicked();
          }
  
-@@ -350,6 +353,23 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
+@@ -348,6 +351,23 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
           */
          @Override
          public void finish(int targetUserId) {
@@ -551,7 +547,7 @@ index c7d93d79d1ec3..127afbbf5c1ac 100644
              if (!SceneContainerFlag.isEnabled()) {
                  // If there's a pending runnable because the user interacted with a widget
                  // and we're leaving keyguard, then run it.
-@@ -487,6 +507,115 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
+@@ -490,6 +510,115 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
      private final Provider<DeviceEntryInteractor> mDeviceEntryInteractor;
      private final Provider<JavaAdapter> mJavaAdapter;
      private final DeviceProvisionedController mDeviceProvisionedController;
@@ -667,7 +663,7 @@ index c7d93d79d1ec3..127afbbf5c1ac 100644
      private final Lazy<PrimaryBouncerInteractor> mPrimaryBouncerInteractor;
      private final Lazy<BouncerInteractor> mBouncerInteractor;
      private final Executor mBgExecutor;
-@@ -542,7 +671,24 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
+@@ -547,7 +676,24 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
          mKeyguardStateController = keyguardStateController;
          mSecurityViewFlipperController = securityViewFlipperController;
          mAdminSecondaryLockScreenController = adminSecondaryLockScreenControllerFactory.create(
@@ -693,7 +689,7 @@ index c7d93d79d1ec3..127afbbf5c1ac 100644
          mSecureLockDeviceInteractor = secureLockDeviceInteractor;
          mConfigurationController = configurationController;
          mLastOrientation = getResources().getConfiguration().orientation;
-@@ -591,6 +737,7 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
+@@ -597,6 +743,7 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
          mView.setOnKeyListener(mOnKeyListener);
  
          showPrimarySecurityScreen(false);
@@ -701,7 +697,7 @@ index c7d93d79d1ec3..127afbbf5c1ac 100644
  
          if (SceneContainerFlag.isEnabled()) {
              // When the scene framework says that the lockscreen has been dismissed, dismiss the
-@@ -639,6 +786,7 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
+@@ -662,6 +809,7 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
  
      @Override
      protected void onViewDetached() {
@@ -709,7 +705,7 @@ index c7d93d79d1ec3..127afbbf5c1ac 100644
          mUpdateMonitor.removeCallback(mKeyguardUpdateMonitorCallback);
          mConfigurationController.removeCallback(mConfigurationListener);
          mView.removeMotionEventListener(mGlobalTouchListener);
-@@ -657,6 +805,12 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
+@@ -680,6 +828,12 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
  
      /**  */
      public void onPause() {
@@ -722,7 +718,7 @@ index c7d93d79d1ec3..127afbbf5c1ac 100644
          if (DEBUG) {
              Log.d(TAG, String.format("screen off, instance %s at %s",
                      Integer.toHexString(hashCode()), SystemClock.uptimeMillis()));
-@@ -942,6 +1096,18 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
+@@ -965,6 +1119,18 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
       */
      public boolean showNextSecurityScreenOrFinish(boolean authenticated, int targetUserId,
              boolean bypassSecondaryLockScreen, SecurityMode expectedSecurityMode) {
@@ -741,7 +737,7 @@ index c7d93d79d1ec3..127afbbf5c1ac 100644
          if (DEBUG) Log.d(TAG, "showNextSecurityScreenOrFinish(" + authenticated + ")");
          if (expectedSecurityMode != SecurityMode.Invalid
                  && expectedSecurityMode != getCurrentSecurityMode()) {
-@@ -962,7 +1128,7 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
+@@ -985,7 +1151,7 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
              finish = true;
              eventSubtype = BOUNCER_DISMISS_EXTENDED_ACCESS;
              uiEvent = BouncerUiEvent.BOUNCER_DISMISS_EXTENDED_ACCESS;
@@ -750,7 +746,7 @@ index c7d93d79d1ec3..127afbbf5c1ac 100644
              finish = true;
              eventSubtype = BOUNCER_DISMISS_BIOMETRIC;
              uiEvent = BouncerUiEvent.BOUNCER_DISMISS_BIOMETRIC;
-@@ -1039,6 +1205,10 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
+@@ -1062,6 +1228,10 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
              Intent secondaryLockscreenIntent =
                      mUpdateMonitor.getSecondaryLockscreenRequirement(targetUserId);
              if (secondaryLockscreenIntent != null) {
@@ -761,7 +757,7 @@ index c7d93d79d1ec3..127afbbf5c1ac 100644
                  mAdminSecondaryLockScreenController.show(secondaryLockscreenIntent);
                  return false;
              }
-@@ -1051,11 +1221,20 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
+@@ -1074,11 +1244,20 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
              mUiEventLogger.log(uiEvent, getSessionId());
          }
  
@@ -785,15 +781,16 @@ index c7d93d79d1ec3..127afbbf5c1ac 100644
                          targetUserId);
              }
 diff --git a/packages/SystemUI/src/com/android/keyguard/KeyguardSecurityModel.java b/packages/SystemUI/src/com/android/keyguard/KeyguardSecurityModel.java
-index 4b5d897534f32..e92342a2ecfa4 100644
+index c4f547d671a9..2824a7c02b75 100644
 --- a/packages/SystemUI/src/com/android/keyguard/KeyguardSecurityModel.java
 +++ b/packages/SystemUI/src/com/android/keyguard/KeyguardSecurityModel.java
-@@ -20,9 +20,13 @@ import static android.security.Flags.secureLockDevice;
+@@ -20,10 +20,14 @@ import static android.security.Flags.secureLockDevice;
  import static com.android.systemui.DejankUtils.whitelistIpcs;
  
  import android.content.res.Resources;
 +import android.os.RemoteException;
 +import android.os.ServiceManager;
+ import android.security.Flags;
  import android.telephony.SubscriptionManager;
  import android.telephony.TelephonyManager;
 +import android.util.Log;
@@ -802,7 +799,7 @@ index 4b5d897534f32..e92342a2ecfa4 100644
  import com.android.internal.widget.LockPatternUtils;
  import com.android.systemui.dagger.SysUISingleton;
  import com.android.systemui.dagger.qualifiers.Main;
-@@ -36,6 +40,8 @@ import javax.inject.Provider;
+@@ -37,6 +41,8 @@ import javax.inject.Provider;
  
  @SysUISingleton
  public class KeyguardSecurityModel {
@@ -811,7 +808,7 @@ index 4b5d897534f32..e92342a2ecfa4 100644
      /**
       * The different types of security available.
       * @see KeyguardSecurityContainerController#showSecurityScreen
-@@ -52,6 +58,14 @@ public class KeyguardSecurityModel {
+@@ -53,6 +59,14 @@ public class KeyguardSecurityModel {
          SecureLockDeviceBiometricAuth // Unlock by authenticating biometric for secure lock device
      }
  
@@ -826,7 +823,7 @@ index 4b5d897534f32..e92342a2ecfa4 100644
      private final boolean mIsPukScreenAvailable;
      private boolean mRequiresBiometricForSecureLockDevice;
      private boolean mAuthenticatedInSecureLockDevice;
-@@ -124,8 +138,34 @@ public class KeyguardSecurityModel {
+@@ -125,8 +139,34 @@ public class KeyguardSecurityModel {
              return SecurityMode.SimPin;
          }
  
@@ -864,10 +861,10 @@ index 4b5d897534f32..e92342a2ecfa4 100644
              case LockPatternUtils.CREDENTIAL_TYPE_PIN:
                  return SecurityMode.PIN;
 diff --git a/packages/SystemUI/src/com/android/keyguard/KeyguardUpdateMonitor.java b/packages/SystemUI/src/com/android/keyguard/KeyguardUpdateMonitor.java
-index ff3767b32ab6e..e1331845c0314 100644
+index 6c67a4e73558..95a6e65f3c5b 100644
 --- a/packages/SystemUI/src/com/android/keyguard/KeyguardUpdateMonitor.java
 +++ b/packages/SystemUI/src/com/android/keyguard/KeyguardUpdateMonitor.java
-@@ -1112,6 +1112,10 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
+@@ -1140,6 +1140,10 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
  
      private void handleFingerprintError(int msgId, String errString) {
          Assert.isMainThread();
@@ -878,7 +875,7 @@ index ff3767b32ab6e..e1331845c0314 100644
          if (mHandler.hasCallbacks(mFpCancelNotReceived)) {
              mHandler.removeCallbacks(mFpCancelNotReceived);
          }
-@@ -1127,6 +1131,11 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
+@@ -1155,6 +1159,11 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
              setFingerprintRunningState(BIOMETRIC_STATE_STOPPED);
          }
  
@@ -890,7 +887,7 @@ index ff3767b32ab6e..e1331845c0314 100644
          if (msgId == FingerprintManager.FINGERPRINT_ERROR_HW_UNAVAILABLE) {
              mLogger.logRetryAfterFpErrorWithDelay(msgId, errString, HAL_ERROR_RETRY_TIMEOUT);
              mHandler.postDelayed(mRetryFingerprintAuthenticationAfterHwUnavailable,
-@@ -1552,11 +1561,16 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
+@@ -1580,11 +1589,16 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
      }
  
      private void updateSecondaryLockscreenRequirement(int userId) {
@@ -910,7 +907,7 @@ index ff3767b32ab6e..e1331845c0314 100644
              ComponentName supervisorComponent =
                      mDevicePolicyManager.getProfileOwnerOrDeviceOwnerSupervisionComponent(
                              UserHandle.of(userId));
-@@ -1566,26 +1580,23 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
+@@ -1594,26 +1608,23 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
                  Intent intent =
                          new Intent(DevicePolicyManager.ACTION_BIND_SECONDARY_LOCKSCREEN_SERVICE)
                                  .setPackage(supervisorComponent.getPackageName());
@@ -947,7 +944,7 @@ index ff3767b32ab6e..e1331845c0314 100644
      }
  
      /**
-@@ -1887,6 +1898,153 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
+@@ -1915,6 +1926,153 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
          mFingerprintAuthenticationCallback.onUdfpsPointerUp(sensorId);
      }
  
@@ -1101,7 +1098,7 @@ index ff3767b32ab6e..e1331845c0314 100644
      @VisibleForTesting
      final FingerprintManager.AuthenticationCallback mFingerprintAuthenticationCallback
              = new AuthenticationCallback() {
-@@ -2805,6 +2963,7 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
+@@ -2851,6 +3009,7 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
      }
  
      private void updateFingerprintListeningState(int action) {
@@ -1109,7 +1106,7 @@ index ff3767b32ab6e..e1331845c0314 100644
          // If this message exists, we should not authenticate again until this message is
          // consumed by the handler
          if (mHandler.hasMessages(MSG_BIOMETRIC_AUTHENTICATION_CONTINUE)) {
-@@ -2821,7 +2980,7 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
+@@ -2867,7 +3026,7 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
          final boolean running = mFingerprintRunningState == BIOMETRIC_STATE_RUNNING;
          final boolean runningOrRestarting = running
                  || mFingerprintRunningState == BIOMETRIC_STATE_CANCELLING_RESTARTING;
@@ -1118,7 +1115,7 @@ index ff3767b32ab6e..e1331845c0314 100644
  
          if (runningOrRestarting && !shouldListenForFingerprint) {
              if (action == BIOMETRIC_ACTION_START) {
-@@ -3145,7 +3304,11 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
+@@ -3191,7 +3350,11 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
  
      @VisibleForTesting
      protected boolean shouldListenForFingerprint(boolean isUdfps) {
@@ -1130,7 +1127,7 @@ index ff3767b32ab6e..e1331845c0314 100644
          final boolean userDoesNotHaveTrust = !getUserHasTrust(user);
          final boolean shouldListenForFingerprintAssistant = shouldListenForFingerprintAssistant();
          final boolean shouldListenKeyguardState =
-@@ -3170,12 +3333,12 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
+@@ -3216,12 +3379,12 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
          final boolean fingerprintDisabledForUser = isFingerprintDisabled(user);
          final boolean shouldListenUserState =
                  !mSwitchingUser
@@ -1147,7 +1144,7 @@ index ff3767b32ab6e..e1331845c0314 100644
          final boolean shouldListenBouncerState =
                  !strongerAuthRequired || !isPrimaryBouncerShowingOrWillBeShowing();
          final boolean isUdfpsAuthRequiredOnCommunal =
-@@ -3250,8 +3413,13 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
+@@ -3296,8 +3459,13 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
      }
  
      private void startListeningForFingerprint(boolean runDetect) {
@@ -1162,7 +1159,7 @@ index ff3767b32ab6e..e1331845c0314 100644
          if (mFingerprintCancelSignal != null) {
              mLogger.logUnexpectedFpCancellationSignalState(
                      mFingerprintRunningState,
-@@ -3289,7 +3457,7 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
+@@ -3335,7 +3503,7 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
              } else {
                  mLogger.v("startListeningForFingerprint");
                  mFpm.authenticate(null /* crypto */, mFingerprintCancelSignal,
@@ -1171,7 +1168,7 @@ index ff3767b32ab6e..e1331845c0314 100644
                          null /* handler */,
                          fingerprintAuthenticateOptions);
                  mFingerprintDetectRunning = false;
-@@ -3373,6 +3541,7 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
+@@ -3419,6 +3587,7 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
      }
  
      private void stopListeningForFingerprint() {
@@ -1180,7 +1177,7 @@ index ff3767b32ab6e..e1331845c0314 100644
          if (mFingerprintRunningState == BIOMETRIC_STATE_RUNNING) {
              if (mFingerprintCancelSignal != null) {
 diff --git a/packages/SystemUI/src/com/android/systemui/bouncer/data/repository/KeyguardBouncerRepository.kt b/packages/SystemUI/src/com/android/systemui/bouncer/data/repository/KeyguardBouncerRepository.kt
-index 47a03754d89da..c4ee8c1938973 100644
+index 082600c4fb32..57bdf6ba4b6c 100644
 --- a/packages/SystemUI/src/com/android/systemui/bouncer/data/repository/KeyguardBouncerRepository.kt
 +++ b/packages/SystemUI/src/com/android/systemui/bouncer/data/repository/KeyguardBouncerRepository.kt
 @@ -153,14 +153,10 @@ constructor(
@@ -1216,13 +1213,13 @@ index 47a03754d89da..c4ee8c1938973 100644
  
      override fun setPanelExpansion(panelExpansion: Float) {
 diff --git a/packages/SystemUI/src/com/android/systemui/bouncer/domain/interactor/BouncerInteractor.kt b/packages/SystemUI/src/com/android/systemui/bouncer/domain/interactor/BouncerInteractor.kt
-index 9cc689c53d556..6297f24c0960e 100644
+index 23a6cda2e376..33e2610a5377 100644
 --- a/packages/SystemUI/src/com/android/systemui/bouncer/domain/interactor/BouncerInteractor.kt
 +++ b/packages/SystemUI/src/com/android/systemui/bouncer/domain/interactor/BouncerInteractor.kt
-@@ -52,11 +52,13 @@ import com.android.systemui.scene.shared.model.Scenes
- import com.android.systemui.shade.ShadeDisplayAware
+@@ -59,13 +59,16 @@ import com.android.systemui.user.domain.interactor.SelectedUserInteractor
+ import com.android.systemui.user.domain.interactor.UserLockedInteractor
+ import com.android.systemui.user.domain.interactor.UserLogoutInteractor
  import com.android.systemui.utils.coroutines.flow.flatMapLatestConflated
- import com.android.text.flags.Flags as TextFlags
 +import com.android.systemui.securespaces.SecureSpaceEntryCoordinator
  import javax.inject.Inject
  import kotlinx.coroutines.CoroutineScope
@@ -1230,12 +1227,15 @@ index 9cc689c53d556..6297f24c0960e 100644
  import kotlinx.coroutines.flow.MutableSharedFlow
  import kotlinx.coroutines.flow.SharedFlow
 +import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.SharingStarted
  import kotlinx.coroutines.flow.StateFlow
- import kotlinx.coroutines.flow.asStateFlow
++import kotlinx.coroutines.flow.asStateFlow
  import kotlinx.coroutines.flow.combine
-@@ -86,6 +88,31 @@ constructor(
-     private val _onIncorrectBouncerInput = MutableSharedFlow<Unit>()
-     val onIncorrectBouncerInput: SharedFlow<Unit> = _onIncorrectBouncerInput
+ import kotlinx.coroutines.flow.distinctUntilChanged
+ import kotlinx.coroutines.flow.filter
+@@ -103,6 +106,31 @@ constructor(
+     /** Whether a user switch is currently in progress. */
+     val isUserSwitching: StateFlow<Boolean> = selectedUserInteractor.isUserSwitching
  
 +    private var secureSpaceEntry: SecureSpaceEntryCoordinator? = null
 +    private val _secondaryPolicyVisible = MutableStateFlow(false)
@@ -1265,7 +1265,7 @@ index 9cc689c53d556..6297f24c0960e 100644
      /** Whether the auto confirm feature is enabled for the currently-selected user. */
      val isAutoConfirmEnabled: StateFlow<Boolean> = authenticationInteractor.isAutoConfirmEnabled
  
-@@ -250,6 +277,7 @@ constructor(
+@@ -317,6 +345,7 @@ constructor(
       * user's pocket or by the user's face while holding their device up to their ear.
       */
      fun onIntentionalUserInput() {
@@ -1273,7 +1273,7 @@ index 9cc689c53d556..6297f24c0960e 100644
          deviceEntryFaceAuthInteractor.onPrimaryBouncerUserInput()
          powerInteractor.onUserTouch()
          falsingInteractor.updateFalseConfidence(FalsingClassifier.Result.passed(0.6))
-@@ -377,6 +405,7 @@ constructor(
+@@ -428,6 +457,7 @@ constructor(
  
      /** Notifies that the input method editor (software keyboard) has been hidden by the user. */
      suspend fun onImeHiddenByUser() {
@@ -1282,10 +1282,10 @@ index 9cc689c53d556..6297f24c0960e 100644
      }
  
 diff --git a/packages/SystemUI/src/com/android/systemui/bouncer/domain/interactor/PrimaryBouncerInteractor.kt b/packages/SystemUI/src/com/android/systemui/bouncer/domain/interactor/PrimaryBouncerInteractor.kt
-index 86903ca1b765d..b70289502b41c 100644
+index 0df32108b193..6c31372fd1b2 100644
 --- a/packages/SystemUI/src/com/android/systemui/bouncer/domain/interactor/PrimaryBouncerInteractor.kt
 +++ b/packages/SystemUI/src/com/android/systemui/bouncer/domain/interactor/PrimaryBouncerInteractor.kt
-@@ -141,6 +141,14 @@ constructor(
+@@ -142,6 +142,14 @@ constructor(
          // SceneInteractor#changeScene(Scenes.Bouncer, ...).
          SceneContainerFlag.assertInLegacyMode()
  
@@ -1301,7 +1301,7 @@ index 86903ca1b765d..b70289502b41c 100644
              Log.d(
                  TAG,
 diff --git a/packages/SystemUI/src/com/android/systemui/bouncer/ui/viewmodel/AuthMethodBouncerViewModel.kt b/packages/SystemUI/src/com/android/systemui/bouncer/ui/viewmodel/AuthMethodBouncerViewModel.kt
-index b5df2382fb093..b3a6756ac0944 100644
+index 8b5050b3286e..5512772e4cb8 100644
 --- a/packages/SystemUI/src/com/android/systemui/bouncer/ui/viewmodel/AuthMethodBouncerViewModel.kt
 +++ b/packages/SystemUI/src/com/android/systemui/bouncer/ui/viewmodel/AuthMethodBouncerViewModel.kt
 @@ -101,6 +101,10 @@ sealed class AuthMethodBouncerViewModel(
@@ -1315,7 +1315,7 @@ index b5df2382fb093..b3a6756ac0944 100644
                  if (
                      authenticationResult == AuthenticationResult.SKIPPED && request.useAutoConfirm
                  ) {
-@@ -118,6 +122,7 @@ sealed class AuthMethodBouncerViewModel(
+@@ -126,6 +130,7 @@ sealed class AuthMethodBouncerViewModel(
              }
              awaitCancellation()
          } finally {
@@ -1324,7 +1324,7 @@ index b5df2382fb093..b3a6756ac0944 100644
              wasSuccessfullyAuthenticated = false
          }
 diff --git a/packages/SystemUI/src/com/android/systemui/bouncer/ui/viewmodel/BouncerOverlayContentViewModel.kt b/packages/SystemUI/src/com/android/systemui/bouncer/ui/viewmodel/BouncerOverlayContentViewModel.kt
-index fd8d7d44cb40e..b800c95682096 100644
+index 7e2c68228ae2..831e2f1c3e95 100644
 --- a/packages/SystemUI/src/com/android/systemui/bouncer/ui/viewmodel/BouncerOverlayContentViewModel.kt
 +++ b/packages/SystemUI/src/com/android/systemui/bouncer/ui/viewmodel/BouncerOverlayContentViewModel.kt
 @@ -16,6 +16,7 @@
@@ -1335,9 +1335,9 @@ index fd8d7d44cb40e..b800c95682096 100644
  import android.app.admin.DevicePolicyManager
  import android.app.admin.DevicePolicyResources
  import android.content.Context
-@@ -246,6 +247,18 @@ constructor(
+@@ -290,6 +291,18 @@ constructor(
+ 
      override suspend fun onActivated(): Nothing {
-         bouncerInteractor.resetScale()
          coroutineScope {
 +            launch {
 +                sceneInteractor.transitionStateFlow.collectLatest { transition ->
@@ -1354,7 +1354,7 @@ index fd8d7d44cb40e..b800c95682096 100644
              launch { message.activate() }
              launch {
                  snapshotFlow { authMethodViewModel }
-@@ -535,6 +548,15 @@ constructor(
+@@ -584,6 +597,15 @@ constructor(
      /**
       * Notifies that the bouncer UI has been destroyed (e.g. the composable left the composition).
       */
@@ -1370,20 +1370,20 @@ index fd8d7d44cb40e..b800c95682096 100644
      fun onUiDestroyed() {
          keyguardDismissActionInteractor.clearDismissAction()
      }
-@@ -544,6 +566,7 @@ constructor(
-      * `shouldSignOutOnGoBack()`.
+@@ -593,6 +615,7 @@ constructor(
+      * `shouldSignOutOnGoBack`.
       */
      fun onGoBack() {
 +        bouncerInteractor.cancelSecureSpaceEntry()
          enqueueOnActivatedScope {
-             if (shouldSignOutOnGoBack()) {
+             if (shouldSignOutOnGoBack) {
                  userLogoutInteractor.logOutToSystemUser()
 diff --git a/packages/SystemUI/src/com/android/systemui/deviceentry/domain/interactor/DeviceUnlockedInteractor.kt b/packages/SystemUI/src/com/android/systemui/deviceentry/domain/interactor/DeviceUnlockedInteractor.kt
-index 450fe513a1264..a2beddcb9bf75 100644
+index 7258ea2e6e0f..25a44b9815db 100644
 --- a/packages/SystemUI/src/com/android/systemui/deviceentry/domain/interactor/DeviceUnlockedInteractor.kt
 +++ b/packages/SystemUI/src/com/android/systemui/deviceentry/domain/interactor/DeviceUnlockedInteractor.kt
-@@ -51,6 +51,9 @@ import com.android.systemui.shared.settings.data.repository.SecureSettingsReposi
- import com.android.systemui.user.data.repository.UserSwitcherRepository
+@@ -53,6 +53,9 @@ import com.android.systemui.user.data.repository.UserSwitcherRepository
+ import com.android.systemui.user.domain.interactor.SelectedUserInteractor
  import com.android.systemui.utils.coroutines.flow.flatMapLatestConflated
  import dagger.Lazy
 +import com.android.systemui.securespaces.SecureSpaceEntryCoordinator
@@ -1392,7 +1392,7 @@ index 450fe513a1264..a2beddcb9bf75 100644
  import javax.inject.Inject
  import kotlinx.coroutines.CoroutineScope
  import kotlinx.coroutines.channels.Channel
-@@ -84,7 +87,7 @@ constructor(
+@@ -86,7 +89,7 @@ constructor(
      private val fingerprintAuthInteractor: DeviceEntryFingerprintAuthInteractor,
      private val powerInteractor: PowerInteractor,
      private val biometricSettingsInteractor: DeviceEntryBiometricSettingsInteractor,
@@ -1401,7 +1401,7 @@ index 450fe513a1264..a2beddcb9bf75 100644
      private val systemPropertiesHelper: SystemPropertiesHelper,
      private val secureSettingsRepository: SecureSettingsRepository,
      private val keyguardInteractor: KeyguardInteractor,
-@@ -108,6 +111,13 @@ constructor(
+@@ -112,6 +115,13 @@ constructor(
                  fingerprintEnrolledAndEnabled.value ||
                  trustAgentEnabled.value
  
@@ -1415,9 +1415,9 @@ index 450fe513a1264..a2beddcb9bf75 100644
      /**
       * Reason why device entry is restricted to certain authentication methods for the current user.
       *
-@@ -197,6 +207,10 @@ constructor(
-     /** Indicates when a device has been unlocked from successful authentication on the bouncer. */
-     private val onUnlockFromBouncer = authenticationInteractor.onAuthenticationResult.filter { it }
+@@ -214,6 +224,10 @@ constructor(
+             it.isSuccessful && it.userId == selectedUserInteractor.getSelectedUserId()
+         }
  
 +    private val routedPrimaryProofs = secureSpaceEntry.flatMapLatest { coordinator ->
 +        coordinator?.primaryAuthenticationProofs() ?: emptyFlow()
@@ -1426,7 +1426,7 @@ index 450fe513a1264..a2beddcb9bf75 100644
      private val deviceUnlockSource =
          /**
           * When secure lock device is active, the device is not considered unlocked after successful
-@@ -328,9 +342,20 @@ constructor(
+@@ -367,9 +381,23 @@ constructor(
  
      private suspend fun handleUnlockEvents() {
          // Unlock the device when a new unlock source is detected.
@@ -1438,7 +1438,10 @@ index 450fe513a1264..a2beddcb9bf75 100644
 +                source to (null as SecureSpaceEntryCoordinator.Proof?)
 +            },
 +            routedPrimaryProofs.map {
-+                (if (it.biometric) DeviceUnlockSource.Fingerprint else DeviceUnlockSource.BouncerInput) to it
++                val source: DeviceUnlockSource =
++                    if (it.biometric) DeviceUnlockSource.Fingerprint(it.userId)
++                    else DeviceUnlockSource.BouncerInput
++                source to it
 +            },
 +        ).collect { (source, proof) ->
 +            if (secureSpaceEntry.value?.isAwaitingPolicy == true) return@collect
@@ -1451,7 +1454,7 @@ index 450fe513a1264..a2beddcb9bf75 100644
      }
  
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/domain/interactor/FromLockscreenTransitionInteractor.kt b/packages/SystemUI/src/com/android/systemui/keyguard/domain/interactor/FromLockscreenTransitionInteractor.kt
-index 2626449a320d7..ef2efd8b7b1ee 100644
+index b24706ded1eb..c4eb9c8252e5 100644
 --- a/packages/SystemUI/src/com/android/systemui/keyguard/domain/interactor/FromLockscreenTransitionInteractor.kt
 +++ b/packages/SystemUI/src/com/android/systemui/keyguard/domain/interactor/FromLockscreenTransitionInteractor.kt
 @@ -20,6 +20,8 @@ import android.animation.ValueAnimator
@@ -1460,10 +1463,10 @@ index 2626449a320d7..ef2efd8b7b1ee 100644
  import com.android.app.tracing.coroutines.launchTraced as launch
 +import com.android.systemui.bouncer.domain.interactor.PrimaryBouncerInteractor
 +import com.android.systemui.bouncer.shared.constants.KeyguardBouncerConstants
- import com.android.systemui.communal.domain.interactor.CommunalSceneInteractor
- import com.android.systemui.communal.domain.interactor.CommunalSettingsInteractor
- import com.android.systemui.communal.shared.model.CommunalScenes
-@@ -51,6 +53,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
+ import com.android.systemui.dagger.SysUISingleton
+ import com.android.systemui.dagger.qualifiers.Application
+ import com.android.systemui.dagger.qualifiers.Background
+@@ -48,6 +50,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  import kotlinx.coroutines.flow.filter
  import kotlinx.coroutines.flow.map
  import kotlinx.coroutines.flow.onStart
@@ -1471,15 +1474,15 @@ index 2626449a320d7..ef2efd8b7b1ee 100644
  
  @SysUISingleton
  class FromLockscreenTransitionInteractor
-@@ -70,6 +73,7 @@ constructor(
-     private val communalSceneInteractor: CommunalSceneInteractor,
+@@ -65,6 +68,7 @@ constructor(
+     powerInteractor: PowerInteractor,
      private val swipeToDismissInteractor: SwipeToDismissInteractor,
      keyguardOcclusionInteractor: KeyguardOcclusionInteractor,
 +    private val primaryBouncerInteractor: PrimaryBouncerInteractor,
  ) :
      TransitionInteractor(
          fromState = KeyguardState.LOCKSCREEN,
-@@ -170,6 +174,21 @@ constructor(
+@@ -162,6 +166,21 @@ constructor(
      private fun listenForLockscreenToPrimaryBouncerDragging() {
          if (SceneContainerFlag.isEnabled) return
          var transitionId: UUID? = null
@@ -1501,7 +1504,7 @@ index 2626449a320d7..ef2efd8b7b1ee 100644
          applicationScope.launch("$TAG#listenForLockscreenToPrimaryBouncerDragging") {
              shadeRepository.legacyShadeExpansion.collect { shadeExpansion ->
                  val statusBarState = keyguardInteractor.statusBarState.value
-@@ -182,6 +201,7 @@ constructor(
+@@ -174,6 +193,7 @@ constructor(
                      internalTransitionInteractor.currentTransitionInfoInternal()
                  if (id != null) {
                      if (startedStep.to == KeyguardState.PRIMARY_BOUNCER) {
@@ -1509,7 +1512,7 @@ index 2626449a320d7..ef2efd8b7b1ee 100644
                          // An existing `id` means a transition is started, and calls to
                          // `updateTransition` will control it until FINISHED or CANCELED
                          var nextState =
-@@ -251,6 +271,9 @@ constructor(
+@@ -243,6 +263,9 @@ constructor(
                                  animator = null, // transition will be manually controlled,
                                  ownerReason = "#listenForLockscreenToPrimaryBouncerDragging",
                              )
@@ -1519,7 +1522,7 @@ index 2626449a320d7..ef2efd8b7b1ee 100644
                      }
                  }
              }
-@@ -268,6 +291,44 @@ constructor(
+@@ -260,6 +283,44 @@ constructor(
          }
      }
  
@@ -1565,7 +1568,7 @@ index 2626449a320d7..ef2efd8b7b1ee 100644
          if (SceneContainerFlag.isEnabled) return
          scope.launch("$TAG#dismissKeyguard") {
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/domain/interactor/KeyguardDismissInteractor.kt b/packages/SystemUI/src/com/android/systemui/keyguard/domain/interactor/KeyguardDismissInteractor.kt
-index 30e5a2c35e7c7..63604b6b9abc4 100644
+index 30e5a2c35e7c..63604b6b9abc 100644
 --- a/packages/SystemUI/src/com/android/systemui/keyguard/domain/interactor/KeyguardDismissInteractor.kt
 +++ b/packages/SystemUI/src/com/android/systemui/keyguard/domain/interactor/KeyguardDismissInteractor.kt
 @@ -29,9 +29,14 @@ import com.android.systemui.keyguard.shared.model.KeyguardDone
@@ -1655,7 +1658,7 @@ index 30e5a2c35e7c7..63604b6b9abc4 100644
          keyguardRepository.setKeyguardDone(keyguardDoneTiming)
 diff --git a/packages/SystemUI/src/com/android/systemui/securespaces/SecureSpaceEntryCoordinator.java b/packages/SystemUI/src/com/android/systemui/securespaces/SecureSpaceEntryCoordinator.java
 new file mode 100644
-index 0000000000000..03fc6d89549ef
+index 000000000000..03fc6d89549e
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/securespaces/SecureSpaceEntryCoordinator.java
 @@ -0,0 +1,855 @@
@@ -2516,7 +2519,7 @@ index 0000000000000..03fc6d89549ef
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/securespaces/SecureSpaceProofs.kt b/packages/SystemUI/src/com/android/systemui/securespaces/SecureSpaceProofs.kt
 new file mode 100644
-index 0000000000000..e7963bfd6f993
+index 000000000000..e7963bfd6f99
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/securespaces/SecureSpaceProofs.kt
 @@ -0,0 +1,18 @@
@@ -2539,10 +2542,10 @@ index 0000000000000..e7963bfd6f993
 +        awaitClose { removeProofListener(listener) }
 +    }.filter { isProofCurrent(it) }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarKeyguardViewManager.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarKeyguardViewManager.java
-index 9a1089398177b..284da2c3f5819 100644
+index 9080c3c9ff04..ff4729dc5882 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarKeyguardViewManager.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarKeyguardViewManager.java
-@@ -1144,6 +1144,13 @@ public class StatusBarKeyguardViewManager implements RemoteInputController.Callb
+@@ -1117,6 +1117,13 @@ public class StatusBarKeyguardViewManager implements RemoteInputController.Callb
      @Override
      public void onStartedWakingUp() {
          mIsSleeping = false;
@@ -2558,7 +2561,7 @@ index 9a1089398177b..284da2c3f5819 100644
          if (navBarView != null) {
 diff --git a/packages/SystemUI/tests/robolectric/src/com/android/systemui/securespaces/SecureSpaceEntryCoordinatorTest.java b/packages/SystemUI/tests/robolectric/src/com/android/systemui/securespaces/SecureSpaceEntryCoordinatorTest.java
 new file mode 100644
-index 0000000000000..4de8c9708c920
+index 000000000000..4de8c9708c92
 --- /dev/null
 +++ b/packages/SystemUI/tests/robolectric/src/com/android/systemui/securespaces/SecureSpaceEntryCoordinatorTest.java
 @@ -0,0 +1,654 @@
@@ -3216,40 +3219,11 @@ index 0000000000000..4de8c9708c920
 +        public void onRejected(SecureSpaceCredentialResponse response) { ++rejected; }
 +    }
 +}
-diff --git a/packages/SystemUI/tests/src/com/android/keyguard/AdminSecondaryLockScreenControllerTest.java b/packages/SystemUI/tests/src/com/android/keyguard/AdminSecondaryLockScreenControllerTest.java
-index cdd0eb0e265df..632dcc6b4e2d1 100644
---- a/packages/SystemUI/tests/src/com/android/keyguard/AdminSecondaryLockScreenControllerTest.java
-+++ b/packages/SystemUI/tests/src/com/android/keyguard/AdminSecondaryLockScreenControllerTest.java
-@@ -148,6 +148,24 @@ public class AdminSecondaryLockScreenControllerTest extends SysuiTestCase {
-         verifyViewDismissed(verifySurfaceReady());
-     }
- 
-+    @Test
-+    public void testShow_bindsServiceAsDestinationUser() {
-+        android.testing.TestableContext context = spy(mContext);
-+        when(mSelectedUserInteractor.getSelectedUserId()).thenReturn(10);
-+        AdminSecondaryLockScreenController controller =
-+                new AdminSecondaryLockScreenController.Factory(context,
-+                        mKeyguardSecurityContainer, mUpdateMonitor, mHandler,
-+                        mSelectedUserInteractor).create(mKeyguardCallback);
-+
-+        controller.show(mServiceIntent);
-+
-+        verify(context).bindServiceAsUser(org.mockito.ArgumentMatchers.eq(mServiceIntent),
-+                any(android.content.ServiceConnection.class),
-+                org.mockito.ArgumentMatchers.eq(android.content.Context.BIND_AUTO_CREATE),
-+                org.mockito.ArgumentMatchers.eq(android.os.UserHandle.of(10)));
-+        controller.hide();
-+    }
-+
-     @Test
-     public void testHide() throws Exception {
-         // Show the view first, then hide.
 diff --git a/packages/SystemUI/tests/src/com/android/keyguard/KeyguardUpdateMonitorTest.java b/packages/SystemUI/tests/src/com/android/keyguard/KeyguardUpdateMonitorTest.java
-index be6d145bd764b..0f5185099dca4 100644
+index 63cfd9604376..7c9591a121dd 100644
 --- a/packages/SystemUI/tests/src/com/android/keyguard/KeyguardUpdateMonitorTest.java
 +++ b/packages/SystemUI/tests/src/com/android/keyguard/KeyguardUpdateMonitorTest.java
-@@ -1559,7 +1559,7 @@ public class KeyguardUpdateMonitorTest extends SysuiTestCase {
+@@ -1639,7 +1639,7 @@ public class KeyguardUpdateMonitorTest extends SysuiTestCase {
          serviceInfo.name = cls;
          ResolveInfo resolveInfo = new ResolveInfo();
          resolveInfo.serviceInfo = serviceInfo;
@@ -3258,7 +3232,7 @@ index be6d145bd764b..0f5185099dca4 100644
          when(mDevicePolicyManager.isSecondaryLockscreenEnabled(eq(UserHandle.of(user))))
                  .thenReturn(true, false);
          when(mDevicePolicyManager.getProfileOwnerOrDeviceOwnerSupervisionComponent(
-@@ -1585,6 +1585,43 @@ public class KeyguardUpdateMonitorTest extends SysuiTestCase {
+@@ -1665,6 +1665,43 @@ public class KeyguardUpdateMonitorTest extends SysuiTestCase {
          assertThat(mKeyguardUpdateMonitor.getSecondaryLockscreenRequirement(user)).isNull();
      }
  
@@ -3303,7 +3277,7 @@ index be6d145bd764b..0f5185099dca4 100644
      public void testRegisterAuthControllerCallback() {
          assertThat(mKeyguardUpdateMonitor.isUdfpsEnrolled()).isFalse();
 diff --git a/packages/SystemUI/tests/utils/src/com/android/systemui/keyguard/domain/interactor/FromLockscreenTransitionInteractorKosmos.kt b/packages/SystemUI/tests/utils/src/com/android/systemui/keyguard/domain/interactor/FromLockscreenTransitionInteractorKosmos.kt
-index f2142e73965bd..640077a437481 100644
+index d823e58c168b..933a6ad4107a 100644
 --- a/packages/SystemUI/tests/utils/src/com/android/systemui/keyguard/domain/interactor/FromLockscreenTransitionInteractorKosmos.kt
 +++ b/packages/SystemUI/tests/utils/src/com/android/systemui/keyguard/domain/interactor/FromLockscreenTransitionInteractorKosmos.kt
 @@ -16,6 +16,7 @@
@@ -3311,13 +3285,13 @@ index f2142e73965bd..640077a437481 100644
  package com.android.systemui.keyguard.domain.interactor
  
 +import com.android.systemui.bouncer.domain.interactor.primaryBouncerInteractor
- import com.android.systemui.communal.domain.interactor.communalSceneInteractor
- import com.android.systemui.communal.domain.interactor.communalSettingsInteractor
  import com.android.systemui.keyguard.data.repository.keyguardTransitionRepository
-@@ -42,5 +43,6 @@ var Kosmos.fromLockscreenTransitionInteractor by
+ import com.android.systemui.kosmos.Kosmos
+ import com.android.systemui.kosmos.applicationCoroutineScope
+@@ -38,5 +39,6 @@ var Kosmos.fromLockscreenTransitionInteractor by
+             powerInteractor = powerInteractor,
              swipeToDismissInteractor = swipeToDismissInteractor,
              keyguardOcclusionInteractor = keyguardOcclusionInteractor,
-             communalSceneInteractor = communalSceneInteractor,
 +            primaryBouncerInteractor = primaryBouncerInteractor,
          )
      }

@@ -1,0 +1,15 @@
+diff --git a/fsgen/prebuilt_etc_modules_gen.go b/fsgen/prebuilt_etc_modules_gen.go
+index 9b8d221..c8165ec 100644
+--- a/fsgen/prebuilt_etc_modules_gen.go
++++ b/fsgen/prebuilt_etc_modules_gen.go
+@@ -419,7 +419,9 @@ func createPrebuiltEtcModulesInDirectory(ctx android.LoadHookContext, partition,
+ 		for _, etcInstallPath := range android.SortedKeys(etcInstallPathToFactoryList) {
+ 			// Do not break when found but iterate until the end to find a module with more
+ 			// specific install path
+-			if strings.HasPrefix(destDir, etcInstallPath) {
++			// Match whole path components: etc/firmware-notices is not in etc/firmware.
++			if destDir == etcInstallPath || etcInstallPath == "" ||
++				strings.HasPrefix(destDir, etcInstallPath+string(filepath.Separator)) {
+ 				etcInstallPathKey = etcInstallPath
+ 			}
+ 		}

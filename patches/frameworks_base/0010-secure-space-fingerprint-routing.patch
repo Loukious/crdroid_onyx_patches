@@ -1,8 +1,8 @@
 diff --git a/core/java/android/hardware/fingerprint/FingerprintCallback.java b/core/java/android/hardware/fingerprint/FingerprintCallback.java
-index e4fbe6e097096..ba430f6774d89 100644
+index 79703498c4b0..383a02f5edbf 100644
 --- a/core/java/android/hardware/fingerprint/FingerprintCallback.java
 +++ b/core/java/android/hardware/fingerprint/FingerprintCallback.java
-@@ -169,6 +169,26 @@ public class FingerprintCallback {
+@@ -170,6 +170,26 @@ public class FingerprintCallback {
      /**
       * Propagate authentication failed via the callback.
       */
@@ -30,19 +30,21 @@ index e4fbe6e097096..ba430f6774d89 100644
          if (mAuthenticationCallback != null) {
              mAuthenticationCallback.onAuthenticationFailed();
 diff --git a/core/java/android/hardware/fingerprint/FingerprintManager.java b/core/java/android/hardware/fingerprint/FingerprintManager.java
-index 3b865ec0e994a..793d981db72db 100644
+index 46b16f0788e9..2fe3fd214003 100644
 --- a/core/java/android/hardware/fingerprint/FingerprintManager.java
 +++ b/core/java/android/hardware/fingerprint/FingerprintManager.java
-@@ -401,6 +401,19 @@ public class FingerprintManager implements BiometricAuthenticator, BiometricFing
+@@ -397,6 +397,21 @@ public class FingerprintManager implements BiometricAuthenticator, BiometricFing
           */
          public void onAuthenticationSucceeded(AuthenticationResult result) { }
  
-+        /** @hide Trusted keyguard receives an opaque native biometric capability, never a HAT. */
++        /** Trusted keyguard receives an opaque native biometric capability, never a HAT. */
++        @Hide
 +        public void onSecureSpaceAuthenticationSucceeded(IBinder token, int originUserId,
 +                int originSerial, int destinationUserId, int destinationSerial,
 +                boolean strongBiometric) {}
 +
-+        /** @hide Identifies a locked Secure Space; the destination still requires primary auth. */
++        /** Identifies a locked Secure Space; the destination still requires primary auth. */
++        @Hide
 +        public void onSecureSpaceIdentificationSucceeded(int sensorId, int fingerId,
 +                int originUserId, int originSerial, long originForegroundGeneration,
 +                long originSessionEpoch, long originProtectorId, int destinationUserId,
@@ -53,7 +55,7 @@ index 3b865ec0e994a..793d981db72db 100644
          /**
           * Called when a fingerprint is valid but not recognized.
           */
-@@ -1607,6 +1620,26 @@ public class FingerprintManager implements BiometricAuthenticator, BiometricFing
+@@ -1552,6 +1567,26 @@ public class FingerprintManager implements BiometricAuthenticator, BiometricFing
                      isStrongBiometric));
          }
  
@@ -80,11 +82,11 @@ index 3b865ec0e994a..793d981db72db 100644
          @Override
          public void onFingerprintDetected(int sensorId, int userId, boolean isStrongBiometric) {
              mExecutor.execute(() -> mFingerprintCallback.sendFingerprintDetected(sensorId, userId,
-@@ -1650,4 +1683,46 @@ public class FingerprintManager implements BiometricAuthenticator, BiometricFing
+@@ -1595,4 +1630,46 @@ public class FingerprintManager implements BiometricAuthenticator, BiometricFing
              mExecutor.execute(mFingerprintCallback::sendUdfpsOverlayShown);
          }
      }
-+    /** @hide */
++    @Hide
 +    public boolean hasSecureSpaceRoutingCandidate() {
 +        if (mService == null) return false;
 +        try {
@@ -94,7 +96,7 @@ index 3b865ec0e994a..793d981db72db 100644
 +        }
 +    }
 +
-+    /** @hide */
++    @Hide
 +    public boolean isSecureSpaceIdentificationCurrent(int sensorId, int fingerId,
 +            int originUserId, int originSerial, long originForegroundGeneration,
 +            long originSessionEpoch, long originProtectorId, int destinationUserId,
@@ -110,7 +112,7 @@ index 3b865ec0e994a..793d981db72db 100644
 +        }
 +    }
 +
-+    /** @hide */
++    @Hide
 +    public boolean switchSecureSpaceIdentification(int sensorId, int fingerId,
 +            int originUserId, int originSerial, long originForegroundGeneration,
 +            long originSessionEpoch, long originProtectorId, int destinationUserId,
@@ -128,10 +130,10 @@ index 3b865ec0e994a..793d981db72db 100644
 +    }
  }
 diff --git a/core/java/android/hardware/fingerprint/FingerprintServiceReceiver.java b/core/java/android/hardware/fingerprint/FingerprintServiceReceiver.java
-index 89d710d4adfeb..8e9c03cd5b288 100644
+index 8f5b1bce2e87..b93ac140c4da 100644
 --- a/core/java/android/hardware/fingerprint/FingerprintServiceReceiver.java
 +++ b/core/java/android/hardware/fingerprint/FingerprintServiceReceiver.java
-@@ -39,6 +39,17 @@ public class FingerprintServiceReceiver extends IFingerprintServiceReceiver.Stub
+@@ -40,6 +40,17 @@ public class FingerprintServiceReceiver extends IFingerprintServiceReceiver.Stub
  
      }
  
@@ -150,7 +152,7 @@ index 89d710d4adfeb..8e9c03cd5b288 100644
      public void onFingerprintDetected(int sensorId, int userId, boolean isStrongBiometric)
              throws RemoteException {
 diff --git a/core/java/android/hardware/fingerprint/IFingerprintService.aidl b/core/java/android/hardware/fingerprint/IFingerprintService.aidl
-index 370f097b68507..7506275e23ab0 100644
+index 370f097b6850..7506275e23ab 100644
 --- a/core/java/android/hardware/fingerprint/IFingerprintService.aidl
 +++ b/core/java/android/hardware/fingerprint/IFingerprintService.aidl
 @@ -32,6 +32,7 @@ import android.hardware.fingerprint.FingerprintAuthenticateOptions;
@@ -180,7 +182,7 @@ index 370f097b68507..7506275e23ab0 100644
 +            ISecureSpaceCredentialAttempt witness);
  }
 diff --git a/core/java/android/hardware/fingerprint/IFingerprintServiceReceiver.aidl b/core/java/android/hardware/fingerprint/IFingerprintServiceReceiver.aidl
-index 91a32d78314c2..9d4087e101c91 100644
+index 91a32d78314c..9d4087e101c9 100644
 --- a/core/java/android/hardware/fingerprint/IFingerprintServiceReceiver.aidl
 +++ b/core/java/android/hardware/fingerprint/IFingerprintServiceReceiver.aidl
 @@ -33,4 +33,10 @@ oneway interface IFingerprintServiceReceiver {
@@ -194,37 +196,13 @@ index 91a32d78314c2..9d4087e101c91 100644
 +            long originProtectorId, int destinationUserId, int destinationSerial,
 +            long destinationSecureUserId, long destinationProtectorId);
  }
-diff --git a/keystore/java/android/security/KeyStoreAuthorization.java b/keystore/java/android/security/KeyStoreAuthorization.java
-index e865d6dc80f05..d0370568be9c2 100644
---- a/keystore/java/android/security/KeyStoreAuthorization.java
-+++ b/keystore/java/android/security/KeyStoreAuthorization.java
-@@ -76,6 +76,19 @@ public class KeyStoreAuthorization {
-      * @param authToken
-      * @return 0 if successful or a {@code ResponseCode}.
-      */
-+    /** @hide Adds unchanged signed hardware proof for its native user/profile namespace. */
-+    public int addAuthTokenForUsers(@NonNull int[] userIds, @NonNull byte[] authToken) {
-+        StrictMode.noteSlowCall("addAuthTokenForUsers");
-+        try {
-+            getService().addAuthTokenForUsers(userIds, AuthTokenUtils.toHardwareAuthToken(authToken));
-+            return 0;
-+        } catch (RemoteException | NullPointerException e) {
-+            return SYSTEM_ERROR;
-+        } catch (ServiceSpecificException e) {
-+            return e.errorCode;
-+        }
-+    }
-+
-     public int addAuthToken(@NonNull byte[] authToken) {
-         return addAuthToken(AuthTokenUtils.toHardwareAuthToken(authToken));
-     }
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/deviceentry/domain/interactor/DeviceEntryHapticsInteractorTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/deviceentry/domain/interactor/DeviceEntryHapticsInteractorTest.kt
-index 1cd37c1fb1511..84846489553d0 100644
+index d79aa0d2c7a4..409ea0caa6d3 100644
 --- a/packages/SystemUI/multivalentTests/src/com/android/systemui/deviceentry/domain/interactor/DeviceEntryHapticsInteractorTest.kt
 +++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/deviceentry/domain/interactor/DeviceEntryHapticsInteractorTest.kt
-@@ -59,6 +59,35 @@ class DeviceEntryHapticsInteractorTest : SysuiTestCase() {
-             assertThat(playSuccessHaptic).isNotNull()
-         }
+@@ -61,6 +61,35 @@ class DeviceEntryHapticsInteractorTest : SysuiTestCase() {
+         assertThat(playSuccessHaptic).isNotNull()
+     }
  
 +    @Test
 +    fun routedFingerprint_vibrateSuccess() =
@@ -256,13 +234,13 @@ index 1cd37c1fb1511..84846489553d0 100644
 +        }
 +
      @Test
-     fun powerButtonFPS_vibrateSuccess() =
-         kosmos.runTest {
+     fun powerButtonFPS_vibrateSuccess() = kosmos.runTest {
+         val playSuccessHaptic by
 diff --git a/packages/SystemUI/src/com/android/systemui/deviceentry/domain/interactor/DeviceEntryHapticsInteractor.kt b/packages/SystemUI/src/com/android/systemui/deviceentry/domain/interactor/DeviceEntryHapticsInteractor.kt
-index 452cc435a36db..8249862c97cb3 100644
+index 596d2e44c05b..26cb3a83eb61 100644
 --- a/packages/SystemUI/src/com/android/systemui/deviceentry/domain/interactor/DeviceEntryHapticsInteractor.kt
 +++ b/packages/SystemUI/src/com/android/systemui/deviceentry/domain/interactor/DeviceEntryHapticsInteractor.kt
-@@ -31,6 +31,7 @@ import com.android.systemui.util.kotlin.sample
+@@ -34,6 +34,7 @@ import com.android.systemui.util.settings.SystemSettings
  import com.android.systemui.util.time.SystemClock
  import javax.inject.Inject
  import kotlinx.coroutines.flow.Flow
@@ -270,16 +248,16 @@ index 452cc435a36db..8249862c97cb3 100644
  import kotlinx.coroutines.flow.combine
  import kotlinx.coroutines.flow.combineTransform
  import kotlinx.coroutines.flow.distinctUntilChanged
-@@ -60,6 +61,8 @@ constructor(
-     private val systemClock: SystemClock,
-     dumpManager: DumpManager,
+@@ -65,6 +66,8 @@ constructor(
+     private val systemSettings: SystemSettings,
+     private val selectedUserInteractor: SelectedUserInteractor,
  ) : FlowDumperImpl(dumpManager) {
 +    private val routedFingerprintSuccess = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 +
      private val powerButtonSideFpsEnrolled =
          combineTransform(
                  fingerprintPropertyRepository.sensorType,
-@@ -107,6 +110,31 @@ constructor(
+@@ -112,6 +115,31 @@ constructor(
              // map to Unit
              .map {}
  
@@ -311,7 +289,7 @@ index 452cc435a36db..8249862c97cb3 100644
      private val playSuccessHapticOnDeviceEntryFromDeviceEntryIcon: Flow<Unit> =
          deviceEntrySourceInteractor.attemptEnterDeviceFromDeviceEntryIcon
              .map { keyguardInteractor.isKeyguardDismissible.value }
-@@ -123,15 +151,22 @@ constructor(
+@@ -128,15 +156,22 @@ constructor(
          if (Flags.msdlFeedback()) {
              merge(
                      playSuccessHapticOnDeviceEntryFromBiometricSource,
@@ -337,11 +315,35 @@ index 452cc435a36db..8249862c97cb3 100644
      private val playErrorHapticForBiometricFailure: Flow<Unit> =
          merge(
                  deviceEntryFingerprintAuthInteractor.fingerprintFailure,
+diff --git a/services/core/java/android/security/KeyStoreAuthorization.java b/services/core/java/android/security/KeyStoreAuthorization.java
+index e865d6dc80f0..d0370568be9c 100644
+--- a/services/core/java/android/security/KeyStoreAuthorization.java
++++ b/services/core/java/android/security/KeyStoreAuthorization.java
+@@ -76,6 +76,19 @@ public class KeyStoreAuthorization {
+      * @param authToken
+      * @return 0 if successful or a {@code ResponseCode}.
+      */
++    /** @hide Adds unchanged signed hardware proof for its native user/profile namespace. */
++    public int addAuthTokenForUsers(@NonNull int[] userIds, @NonNull byte[] authToken) {
++        StrictMode.noteSlowCall("addAuthTokenForUsers");
++        try {
++            getService().addAuthTokenForUsers(userIds, AuthTokenUtils.toHardwareAuthToken(authToken));
++            return 0;
++        } catch (RemoteException | NullPointerException e) {
++            return SYSTEM_ERROR;
++        } catch (ServiceSpecificException e) {
++            return e.errorCode;
++        }
++    }
++
+     public int addAuthToken(@NonNull byte[] authToken) {
+         return addAuthToken(AuthTokenUtils.toHardwareAuthToken(authToken));
+     }
 diff --git a/services/core/java/com/android/server/biometrics/AuthService.java b/services/core/java/com/android/server/biometrics/AuthService.java
-index 393b67e84620d..252ad96839530 100644
+index b18fdf29cca4..22561198f0fb 100644
 --- a/services/core/java/com/android/server/biometrics/AuthService.java
 +++ b/services/core/java/com/android/server/biometrics/AuthService.java
-@@ -301,6 +301,15 @@ public class AuthService extends SystemService {
+@@ -318,6 +318,15 @@ public class AuthService extends SystemService {
          public long authenticate(IBinder token, long sessionId, int userId,
                  IBiometricServiceReceiver receiver, String opPackageName, PromptInfo promptInfo)
                  throws RemoteException {
@@ -358,10 +360,10 @@ index 393b67e84620d..252ad96839530 100644
              final int callingUserId = UserHandle.getCallingUserId();
              final int callingUid = Binder.getCallingUid();
 diff --git a/services/core/java/com/android/server/biometrics/AuthSession.java b/services/core/java/com/android/server/biometrics/AuthSession.java
-index ee2f0fc2fe35c..13c966e7d5e0a 100644
+index 5cbf0b7abc97..75cad63e98e0 100644
 --- a/services/core/java/com/android/server/biometrics/AuthSession.java
 +++ b/services/core/java/com/android/server/biometrics/AuthSession.java
-@@ -915,7 +915,7 @@ public final class AuthSession implements IBinder.DeathRecipient {
+@@ -1146,7 +1146,7 @@ public final class AuthSession implements IBinder.DeathRecipient {
                  case BiometricPrompt.DISMISSED_REASON_BIOMETRIC_CONFIRMED:
                  case BiometricPrompt.DISMISSED_REASON_BIOMETRIC_CONFIRM_NOT_REQUIRED:
                      if (mTokenEscrow != null) {
@@ -371,11 +373,11 @@ index ee2f0fc2fe35c..13c966e7d5e0a 100644
                      } else {
                          Slog.e(TAG, "mTokenEscrow is null");
 diff --git a/services/core/java/com/android/server/biometrics/BiometricService.java b/services/core/java/com/android/server/biometrics/BiometricService.java
-index 43891f57ffabc..390eca2aa087c 100644
+index ce875ef52664..99b80d251a92 100644
 --- a/services/core/java/com/android/server/biometrics/BiometricService.java
 +++ b/services/core/java/com/android/server/biometrics/BiometricService.java
-@@ -1006,6 +1006,15 @@ public class BiometricService extends SystemService {
-                 IBiometricServiceReceiver receiver, String opPackageName, PromptInfo promptInfo) {
+@@ -1038,6 +1038,15 @@ public class BiometricService extends SystemService {
+                 PromptInfo promptInfo) {
  
              super.authenticate_enforcePermission();
 +            int caller = android.os.Binder.getCallingUid();
@@ -392,7 +394,7 @@ index 43891f57ffabc..390eca2aa087c 100644
                  Slog.e(TAG, "Unable to authenticate, one or more null arguments");
 diff --git a/services/core/java/com/android/server/biometrics/BiometricUserScope.java b/services/core/java/com/android/server/biometrics/BiometricUserScope.java
 new file mode 100644
-index 0000000000000..112c113040a16
+index 000000000000..112c113040a1
 --- /dev/null
 +++ b/services/core/java/com/android/server/biometrics/BiometricUserScope.java
 @@ -0,0 +1,43 @@
@@ -440,10 +442,10 @@ index 0000000000000..112c113040a16
 +    }
 +}
 diff --git a/services/core/java/com/android/server/biometrics/Utils.java b/services/core/java/com/android/server/biometrics/Utils.java
-index b9c99a35b5700..ae3d6a6095d4c 100644
+index 75fafd0d9b12..a7be8b5010e8 100644
 --- a/services/core/java/com/android/server/biometrics/Utils.java
 +++ b/services/core/java/com/android/server/biometrics/Utils.java
-@@ -525,6 +525,23 @@ public class Utils {
+@@ -514,6 +514,23 @@ public class Utils {
          }
      }
  
@@ -468,7 +470,7 @@ index b9c99a35b5700..ae3d6a6095d4c 100644
       * Checks if a client package matches Keyguard and can perform internal biometric operations.
       *
 diff --git a/services/core/java/com/android/server/biometrics/sensors/AuthenticationClient.java b/services/core/java/com/android/server/biometrics/sensors/AuthenticationClient.java
-index 48b35269c7496..a855f8c50893e 100644
+index 48b35269c749..a855f8c50893 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/AuthenticationClient.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/AuthenticationClient.java
 @@ -173,6 +173,21 @@ public abstract class AuthenticationClient<T, O extends AuthenticateOptions>
@@ -504,7 +506,7 @@ index 48b35269c7496..a855f8c50893e 100644
                      Slog.d(TAG, "Error adding auth token : " + result);
                  } else {
 diff --git a/services/core/java/com/android/server/biometrics/sensors/ClientMonitorCallbackConverter.java b/services/core/java/com/android/server/biometrics/sensors/ClientMonitorCallbackConverter.java
-index 1fc7c70de8fb0..75757c40f8c67 100644
+index 1fc7c70de8fb..75757c40f8c6 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/ClientMonitorCallbackConverter.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/ClientMonitorCallbackConverter.java
 @@ -45,6 +45,29 @@ public class ClientMonitorCallbackConverter {
@@ -538,7 +540,7 @@ index 1fc7c70de8fb0..75757c40f8c67 100644
          mSensorReceiver = sensorReceiver;
          mFaceServiceReceiver = null;
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java
-index 29c12675361ad..c9417e562c0df 100644
+index 29c12675361a..c9417e562c0d 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java
 @@ -31,6 +31,7 @@ import static android.hardware.fingerprint.FingerprintSensorConfigurations.getIF
@@ -710,7 +712,7 @@ index 29c12675361ad..c9417e562c0df 100644
              Utils.checkPermission(getContext(), USE_BIOMETRIC);
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/SecureSpaceFingerprintPolicy.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/SecureSpaceFingerprintPolicy.java
 new file mode 100644
-index 0000000000000..3176cf0ff1ea6
+index 000000000000..3176cf0ff1ea
 --- /dev/null
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/SecureSpaceFingerprintPolicy.java
 @@ -0,0 +1,43 @@
@@ -759,7 +761,7 @@ index 0000000000000..3176cf0ff1ea6
 +}
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/SecureSpaceFingerprintPool.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/SecureSpaceFingerprintPool.java
 new file mode 100644
-index 0000000000000..68ff313a0cfc2
+index 000000000000..c318a4cf61e8
 --- /dev/null
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/SecureSpaceFingerprintPool.java
 @@ -0,0 +1,316 @@
@@ -801,7 +803,7 @@ index 0000000000000..68ff313a0cfc2
 +
 +    public static List<UserInfo> users(Context context) {
 +        List<UserInfo> users = new ArrayList<>();
-+        for (UserInfo user : context.getSystemService(UserManager.class).getUsers(false, false, false)) {
++        for (UserInfo user : context.getSystemService(UserManager.class).getUsers()) {
 +            if (user.id == 0 || UserManager.USER_TYPE_FULL_SECURE_SPACE.equals(user.userType)) users.add(user);
 +        }
 +        return users;
@@ -1080,7 +1082,7 @@ index 0000000000000..68ff313a0cfc2
 +    }
 +}
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/AidlSession.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/AidlSession.java
-index 0d4dac0899078..1f585e9f82d85 100644
+index 0d4dac089907..1f585e9f82d8 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/AidlSession.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/AidlSession.java
 @@ -45,9 +45,14 @@ public class AidlSession {
@@ -1101,7 +1103,7 @@ index 0d4dac0899078..1f585e9f82d85 100644
      }
  
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/BiometricTestSessionImpl.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/BiometricTestSessionImpl.java
-index fd3d9963c5e3e..a5f1d3455f59d 100644
+index fd3d9963c5e3..a5f1d3455f59 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/BiometricTestSessionImpl.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/BiometricTestSessionImpl.java
 @@ -66,6 +66,20 @@ class BiometricTestSessionImpl extends ITestSession.Stub {
@@ -1126,7 +1128,7 @@ index fd3d9963c5e3e..a5f1d3455f59d 100644
          public void onEnrollResult(Fingerprint fp, int remaining) {
  
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintAuthenticationClient.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintAuthenticationClient.java
-index 51fc0b3e0da49..c6863b3904515 100644
+index 51fc0b3e0da4..c6863b390451 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintAuthenticationClient.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintAuthenticationClient.java
 @@ -45,6 +45,11 @@ import android.hardware.fingerprint.FingerprintManager;
@@ -1330,7 +1332,7 @@ index 51fc0b3e0da49..c6863b3904515 100644
              mState = STATE_STARTED_PAUSED_ATTEMPTED;
  
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintEnrollClient.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintEnrollClient.java
-index 776435d5abc89..688e4883d4107 100644
+index 776435d5abc8..688e4883d410 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintEnrollClient.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintEnrollClient.java
 @@ -25,6 +25,9 @@ import static android.hardware.fingerprint.FingerprintManager.getErrorString;
@@ -1403,7 +1405,7 @@ index 776435d5abc89..688e4883d4107 100644
                  getRequestReasonFromFingerprintEnrollReason(mEnrollReason), this);
          mAuthenticationStateListeners.onAuthenticationStarted(new AuthenticationStartedInfo
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintGetAuthenticatorIdClient.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintGetAuthenticatorIdClient.java
-index f77e11600502d..7801719ec9a4e 100644
+index f77e11600502..7801719ec9a4 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintGetAuthenticatorIdClient.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintGetAuthenticatorIdClient.java
 @@ -18,6 +18,8 @@ package com.android.server.biometrics.sensors.fingerprint.aidl;
@@ -1426,7 +1428,7 @@ index f77e11600502d..7801719ec9a4e 100644
      }
  
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintInternalCleanupClient.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintInternalCleanupClient.java
-index 77670ecca1fcc..ea3c72c1dc36d 100644
+index 77670ecca1fc..ea3c72c1dc36 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintInternalCleanupClient.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintInternalCleanupClient.java
 @@ -18,6 +18,8 @@ package com.android.server.biometrics.sensors.fingerprint.aidl;
@@ -1482,7 +1484,7 @@ index 77670ecca1fcc..ea3c72c1dc36d 100644
          mBiometricUtils.deleteStateForUser(getTargetUserId());
          BiometricNotificationUtils.showFingerprintLoeNotification(getContext());
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintInternalEnumerateClient.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintInternalEnumerateClient.java
-index 2849bd9c92a3c..6b0d5082a610d 100644
+index 2849bd9c92a3..6b0d5082a610 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintInternalEnumerateClient.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintInternalEnumerateClient.java
 @@ -18,6 +18,8 @@ package com.android.server.biometrics.sensors.fingerprint.aidl;
@@ -1510,7 +1512,7 @@ index 2849bd9c92a3c..6b0d5082a610d 100644
      protected int getModality() {
          return BiometricsProtoEnums.MODALITY_FINGERPRINT;
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintInvalidationClient.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintInvalidationClient.java
-index bc02897ef5c4d..524fb0713e54a 100644
+index bc02897ef5c4..524fb0713e54 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintInvalidationClient.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintInvalidationClient.java
 @@ -18,6 +18,8 @@ package com.android.server.biometrics.sensors.fingerprint.aidl;
@@ -1543,7 +1545,7 @@ index bc02897ef5c4d..524fb0713e54a 100644
  
      @Override
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintRemovalClient.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintRemovalClient.java
-index c6b955acbb8e1..0d099a6cc6cfd 100644
+index c6b955acbb8e..0d099a6cc6cf 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintRemovalClient.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintRemovalClient.java
 @@ -19,6 +19,8 @@ package com.android.server.biometrics.sensors.fingerprint.aidl;
@@ -1616,7 +1618,7 @@ index c6b955acbb8e1..0d099a6cc6cfd 100644
 +    }
  }
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintStartUserClient.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintStartUserClient.java
-index 52305a31a644f..3757134f83dc4 100644
+index 52305a31a644..3757134f83dc 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintStartUserClient.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintStartUserClient.java
 @@ -19,6 +19,8 @@ package com.android.server.biometrics.sensors.fingerprint.aidl;
@@ -1640,7 +1642,7 @@ index 52305a31a644f..3757134f83dc4 100644
              getCallback().onClientFinished(this, true /* success */);
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/SharedFingerprintCleanupUtils.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/SharedFingerprintCleanupUtils.java
 new file mode 100644
-index 0000000000000..3e235cb8c7eb9
+index 000000000000..3e235cb8c7eb
 --- /dev/null
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/SharedFingerprintCleanupUtils.java
 @@ -0,0 +1,55 @@
@@ -1700,7 +1702,7 @@ index 0000000000000..3e235cb8c7eb9
 +    public void deleteStateForUser(int u) { delegate.deleteStateForUser(u); }
 +}
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/hidl/FingerprintUpdateActiveUserClient.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/hidl/FingerprintUpdateActiveUserClient.java
-index 87bd80754269f..92db077a96cff 100644
+index 87bd80754269..92db077a96cf 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/hidl/FingerprintUpdateActiveUserClient.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/hidl/FingerprintUpdateActiveUserClient.java
 @@ -18,6 +18,8 @@ package com.android.server.biometrics.sensors.fingerprint.hidl;
@@ -1746,7 +1748,7 @@ index 87bd80754269f..92db077a96cff 100644
              mCallback.onClientFinished(this, true /* success */);
          } catch (RemoteException e) {
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/hidl/HidlToAidlSensorAdapter.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/hidl/HidlToAidlSensorAdapter.java
-index 98fc293d495ce..aa3b6f5d64d3c 100644
+index afa85aaff68f..5c790f5d7986 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/hidl/HidlToAidlSensorAdapter.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/hidl/HidlToAidlSensorAdapter.java
 @@ -19,6 +19,8 @@ package com.android.server.biometrics.sensors.fingerprint.hidl;
@@ -1758,7 +1760,7 @@ index 98fc293d495ce..aa3b6f5d64d3c 100644
  import android.content.pm.UserInfo;
  import android.hardware.biometrics.fingerprint.ISession;
  import android.hardware.biometrics.fingerprint.SensorProps;
-@@ -181,7 +183,8 @@ public class HidlToAidlSensorAdapter extends Sensor implements IHwBinder.DeathRe
+@@ -183,7 +185,8 @@ public class HidlToAidlSensorAdapter extends Sensor implements IHwBinder.DeathRe
              return mSession;
          } else {
              return mSession = new AidlSession(this::getIBiometricsFingerprint,
@@ -1769,7 +1771,7 @@ index 98fc293d495ce..aa3b6f5d64d3c 100644
      }
  
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/hidl/LockoutFrameworkImpl.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/hidl/LockoutFrameworkImpl.java
-index 38fadad05e970..0d7c1043ca34d 100644
+index 38fadad05e97..0d7c1043ca34 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/hidl/LockoutFrameworkImpl.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/hidl/LockoutFrameworkImpl.java
 @@ -24,6 +24,7 @@ import android.app.AlarmManager;
@@ -1835,7 +1837,7 @@ index 38fadad05e970..0d7c1043ca34d 100644
      }
  }
 diff --git a/services/core/java/com/android/server/locksettings/LockSettingsInternal.java b/services/core/java/com/android/server/locksettings/LockSettingsInternal.java
-index 67224496e48e4..7de4575e03cf2 100644
+index 67224496e48e..7de4575e03cf 100644
 --- a/services/core/java/com/android/server/locksettings/LockSettingsInternal.java
 +++ b/services/core/java/com/android/server/locksettings/LockSettingsInternal.java
 @@ -30,6 +30,31 @@ import java.lang.annotation.RetentionPolicy;
@@ -1872,7 +1874,7 @@ index 67224496e48e4..7de4575e03cf2 100644
              ARM_REBOOT_ERROR_NONE,
 diff --git a/services/tests/secureauthfingerprint/Android.bp b/services/tests/secureauthfingerprint/Android.bp
 new file mode 100644
-index 0000000000000..da1127cbe291d
+index 000000000000..da1127cbe291
 --- /dev/null
 +++ b/services/tests/secureauthfingerprint/Android.bp
 @@ -0,0 +1,12 @@
@@ -1890,7 +1892,7 @@ index 0000000000000..da1127cbe291d
 +}
 diff --git a/services/tests/secureauthfingerprint/SecureSpaceFingerprintPolicyTest.java b/services/tests/secureauthfingerprint/SecureSpaceFingerprintPolicyTest.java
 new file mode 100644
-index 0000000000000..1aed77c814154
+index 000000000000..1aed77c81415
 --- /dev/null
 +++ b/services/tests/secureauthfingerprint/SecureSpaceFingerprintPolicyTest.java
 @@ -0,0 +1,68 @@

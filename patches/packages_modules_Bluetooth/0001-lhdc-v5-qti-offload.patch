@@ -1,9 +1,9 @@
 diff --git a/android/app/Android.bp b/android/app/Android.bp
-index 016b1cb..a754145 100644
+index ad20a31..dc8981d 100644
 --- a/android/app/Android.bp
 +++ b/android/app/Android.bp
-@@ -121,6 +121,7 @@ cc_library_shared {
-         "libudrv-uipc",
+@@ -128,6 +128,7 @@ cc_library_shared {
+         "libprotobuf-cpp-lite",
          "libutils",
          "server_configurable_flags",
 +        "vendor.qti.hardware.bluetooth.audio-V1-ndk",
@@ -11,10 +11,10 @@ index 016b1cb..a754145 100644
      shared_libs: [
          "libaaudio",
 diff --git a/framework/api/current.txt b/framework/api/current.txt
-index 547ccf3..16a69e7 100644
+index 048421d..b6fdf91 100644
 --- a/framework/api/current.txt
 +++ b/framework/api/current.txt
-@@ -463,6 +463,7 @@ package android.bluetooth {
+@@ -464,6 +464,7 @@ package android.bluetooth {
      field @Deprecated public static final int SOURCE_CODEC_TYPE_INVALID = 1000000; // 0xf4240
      field @Deprecated public static final int SOURCE_CODEC_TYPE_LC3 = 5; // 0x5
      field @Deprecated public static final int SOURCE_CODEC_TYPE_LDAC = 4; // 0x4
@@ -23,7 +23,7 @@ index 547ccf3..16a69e7 100644
      field @Deprecated public static final int SOURCE_CODEC_TYPE_SBC = 0; // 0x0
    }
 diff --git a/framework/java/android/bluetooth/BluetoothCodecConfig.java b/framework/java/android/bluetooth/BluetoothCodecConfig.java
-index 9b39da7..cc156e5 100644
+index d988226..f737d19 100644
 --- a/framework/java/android/bluetooth/BluetoothCodecConfig.java
 +++ b/framework/java/android/bluetooth/BluetoothCodecConfig.java
 @@ -54,6 +54,7 @@ public final class BluetoothCodecConfig implements Parcelable {
@@ -67,28 +67,28 @@ index 9b39da7..cc156e5 100644
              default -> "UNKNOWN CODEC(" + codecType + ")";
          };
 diff --git a/framework/java/android/bluetooth/BluetoothCodecType.java b/framework/java/android/bluetooth/BluetoothCodecType.java
-index dd63131..203235b 100644
+index 4009d28..ce0e32c 100644
 --- a/framework/java/android/bluetooth/BluetoothCodecType.java
 +++ b/framework/java/android/bluetooth/BluetoothCodecType.java
-@@ -230,6 +230,7 @@ public final class BluetoothCodecType implements Parcelable {
-                         }
-                     }
+@@ -208,6 +208,7 @@ public final class BluetoothCodecType implements Parcelable {
+                     case BluetoothCodecConfig.SOURCE_CODEC_TYPE_APTX_HD -> CODEC_ID_APTX_HD;
+                     case BluetoothCodecConfig.SOURCE_CODEC_TYPE_LDAC -> CODEC_ID_SONY_LDAC;
                      case BluetoothCodecConfig.SOURCE_CODEC_TYPE_OPUS -> CODEC_ID_OPUS;
 +                    case BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV5 -> CODEC_ID_LHDCV5;
                      case BluetoothCodecConfig.SOURCE_CODEC_TYPE_LC3,
                              BluetoothCodecConfig.SOURCE_CODEC_TYPE_INVALID ->
                              -1;
-@@ -283,7 +284,7 @@ public final class BluetoothCodecType implements Parcelable {
+@@ -253,7 +254,7 @@ public final class BluetoothCodecType implements Parcelable {
          }
          if (codecId == CODEC_ID_LHDCV5) {
              return new BluetoothCodecType(
 -                    BluetoothCodecConfig.SOURCE_CODEC_TYPE_INVALID, CODEC_ID_LHDCV5, "LHDCV5");
 +                    BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV5, CODEC_ID_LHDCV5, "LHDCV5");
          }
-         return null;
-     }
+         if (codecId == CODEC_ID_LHDCV3) {
+             return new BluetoothCodecType(
 diff --git a/system/audio_hal_interface/Android.bp b/system/audio_hal_interface/Android.bp
-index 7a21ccc..0cd6ece 100644
+index 4d9398e..5ec4d5d 100644
 --- a/system/audio_hal_interface/Android.bp
 +++ b/system/audio_hal_interface/Android.bp
 @@ -28,6 +28,7 @@ cc_library_static {
@@ -100,7 +100,7 @@ index 7a21ccc..0cd6ece 100644
          "libbluetooth_log",
          "libbluetooth_metrics",
 diff --git a/system/audio_hal_interface/aidl/a2dp/codec_status_aidl.cc b/system/audio_hal_interface/aidl/a2dp/codec_status_aidl.cc
-index d57a886..cff43ae 100644
+index aa94a4d..febfb38 100644
 --- a/system/audio_hal_interface/aidl/a2dp/codec_status_aidl.cc
 +++ b/system/audio_hal_interface/aidl/a2dp/codec_status_aidl.cc
 @@ -18,8 +18,11 @@
@@ -397,7 +397,7 @@ index d57a886..cff43ae 100644
            SessionType::A2DP_HARDWARE_OFFLOAD_ENCODING_DATAPATH);
    std::unordered_set<CodecType> codec_type_set;
 +  bool lhdcv5_enabled = false;
-   for (auto preference : framework_preference) {
+   for (const auto& preference : framework_preference) {
      switch (preference.codec_type) {
        case BTAV_A2DP_CODEC_INDEX_SOURCE_SBC:
 @@ -561,6 +804,9 @@ bool UpdateOffloadingCapabilities(
@@ -425,7 +425,7 @@ index d57a886..cff43ae 100644
        log::info("enabled offloading capability={}", capability.toString());
        offloading_preference.push_back(capability);
      } else {
-@@ -648,6 +898,10 @@ bool getHalCodecConfiguration(const ahal_codec_configuration& config,
+@@ -674,6 +924,10 @@ bool getHalCodecConfiguration(const ahal_codec_configuration& config,
        return A2dpOpusToHalConfig(config, codec_configuration) &&
               IsCodecOffloadingEnabled(*codec_configuration);
  
@@ -437,10 +437,10 @@ index d57a886..cff43ae 100644
      default:
        break;
 diff --git a/system/bta/av/bta_av_aact.cc b/system/bta/av/bta_av_aact.cc
-index fcb7e77..b48ffae 100644
+index 0a4e685..d4b93ab 100644
 --- a/system/bta/av/bta_av_aact.cc
 +++ b/system/bta/av/bta_av_aact.cc
-@@ -3306,6 +3306,9 @@ static void bta_av_offload_codec_builder(tBTA_AV_SCB* p_scb, tBT_A2DP_OFFLOAD* p
+@@ -3334,6 +3334,9 @@ static void bta_av_offload_codec_builder(tBTA_AV_SCB* p_scb, tBT_A2DP_OFFLOAD* p
      case BTAV_A2DP_CODEC_INDEX_SOURCE_OPUS:
        codec_type = BTA_AV_CODEC_TYPE_OPUS;
        break;
@@ -450,7 +450,7 @@ index fcb7e77..b48ffae 100644
      default:
        log::error("Unknown Codec type");
        return;
-@@ -3337,6 +3340,9 @@ static void bta_av_offload_codec_builder(tBTA_AV_SCB* p_scb, tBT_A2DP_OFFLOAD* p
+@@ -3365,6 +3368,9 @@ static void bta_av_offload_codec_builder(tBTA_AV_SCB* p_scb, tBT_A2DP_OFFLOAD* p
      case 96000:
        p_a2dp_offload->sample_rate = BTAV_A2DP_CODEC_SAMPLE_RATE_96000;
        break;
@@ -461,10 +461,10 @@ index fcb7e77..b48ffae 100644
    if (stack::l2cap::get_interface().L2CA_GetRemoteChannelId(p_scb->l2c_cid,
                                                              &p_a2dp_offload->l2c_rcid) == false) {
 diff --git a/system/bta/include/bta_av_api.h b/system/bta/include/bta_av_api.h
-index 8d4f0ce..78037fb 100644
+index e226407..020fc00 100644
 --- a/system/bta/include/bta_av_api.h
 +++ b/system/bta/include/bta_av_api.h
-@@ -153,7 +153,9 @@ typedef enum {
+@@ -299,7 +299,9 @@ typedef enum {
    BTA_AV_CODEC_TYPE_APTX = 0x04,
    BTA_AV_CODEC_TYPE_APTXHD = 0x08,
    BTA_AV_CODEC_TYPE_LDAC = 0x10,
@@ -476,10 +476,10 @@ index 8d4f0ce..78037fb 100644
  
  /* Event associated with BTA_AV_ENABLE_EVT */
 diff --git a/system/stack/a2dp/a2dp_codec_config.cc b/system/stack/a2dp/a2dp_codec_config.cc
-index 101762d..18ec9f1 100644
+index 8818a3a..367a4c5 100644
 --- a/system/stack/a2dp/a2dp_codec_config.cc
 +++ b/system/stack/a2dp/a2dp_codec_config.cc
-@@ -279,7 +279,32 @@ bool A2dpCodecConfig::getCodecSpecificConfig(tBT_A2DP_OFFLOAD* p_a2dp_offload) {
+@@ -288,7 +288,32 @@ bool A2dpCodecConfig::getCodecSpecificConfig(tBT_A2DP_OFFLOAD* p_a2dp_offload) {
        p_a2dp_offload->codec_info[3] = (vendor_id & 0xFF000000) >> 24;
        p_a2dp_offload->codec_info[4] = (codec_id & 0x000000FF);
        p_a2dp_offload->codec_info[5] = (codec_id & 0x0000FF00) >> 8;

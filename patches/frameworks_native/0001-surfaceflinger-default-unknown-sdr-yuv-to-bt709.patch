@@ -1,8 +1,8 @@
 diff --git a/services/surfaceflinger/FrontEnd/LayerSnapshot.cpp b/services/surfaceflinger/FrontEnd/LayerSnapshot.cpp
-index 8fceaa0..be5ca6a 100644
+index f507c3d..b210391 100644
 --- a/services/surfaceflinger/FrontEnd/LayerSnapshot.cpp
 +++ b/services/surfaceflinger/FrontEnd/LayerSnapshot.cpp
-@@ -429,8 +429,12 @@ void LayerSnapshot::merge(const RequestedLayerState& requested, bool forceUpdate
+@@ -509,8 +509,12 @@ void LayerSnapshot::merge(const RequestedLayerState& requested, bool forceUpdate
      if (forceUpdate || requested.what & layer_state_t::eTransformToDisplayInverseChanged) {
          geomBufferUsesDisplayInverseTransform = requested.transformToDisplayInverse;
      }
@@ -15,13 +15,13 @@ index 8fceaa0..be5ca6a 100644
 +                : PIXEL_FORMAT_NONE;
 +        dataspace = Layer::translateDataspace(requested.dataspace, pixelFormat);
      }
-     if (forceUpdate || requested.what & layer_state_t::eExtendedRangeBrightnessChanged) {
-         currentHdrSdrRatio = requested.currentHdrSdrRatio;
+     if (forceUpdate ||
+         requested.what & layer_state_t::eSurfaceControlsToVerifyTransparencyChanged) {
 diff --git a/services/surfaceflinger/Layer.cpp b/services/surfaceflinger/Layer.cpp
-index 38b7c43..e9846b4 100644
+index 39189ba..b68d20b 100644
 --- a/services/surfaceflinger/Layer.cpp
 +++ b/services/surfaceflinger/Layer.cpp
-@@ -1323,7 +1323,7 @@ void Layer::gatherBufferInfo() {
+@@ -1373,7 +1373,7 @@ void Layer::gatherBufferInfo() {
      mBufferInfo.mFenceTime = std::make_shared<FenceTime>(mDrawingState.acquireFence);
      mBufferInfo.mTransform = mDrawingState.bufferTransform;
      auto lastDataspace = mBufferInfo.mDataspace;
@@ -30,7 +30,7 @@ index 38b7c43..e9846b4 100644
      if (mBufferInfo.mBuffer != nullptr) {
          auto& mapper = GraphicBufferMapper::get();
          // TODO: We should measure if it's faster to do a blind write if we're on newer api levels
-@@ -1569,12 +1569,33 @@ bool Layer::getTransformToDisplayInverse() const {
+@@ -1622,12 +1622,33 @@ bool Layer::getTransformToDisplayInverse() const {
      return mBufferInfo.mTransformToDisplayInverse;
  }
  
@@ -67,10 +67,10 @@ index 38b7c43..e9846b4 100644
              updatedDataspace = ui::Dataspace::V0_SRGB;
              break;
 diff --git a/services/surfaceflinger/Layer.h b/services/surfaceflinger/Layer.h
-index 90b5538..5a4a944 100644
+index 2547eeb..494117c 100644
 --- a/services/surfaceflinger/Layer.h
 +++ b/services/surfaceflinger/Layer.h
-@@ -210,7 +210,8 @@ public:
+@@ -216,7 +216,8 @@ public:
      Rect getCrop(const Layer::State& s) const { return Rect(s.crop); }
  
      // from graphics API
@@ -79,13 +79,13 @@ index 90b5538..5a4a944 100644
 +                                            PixelFormat pixelFormat = PIXEL_FORMAT_NONE);
      uint64_t mPreviousFrameNumber = 0;
  
-     void onCompositionPresented(const DisplayDevice*,
+     void onCompositionPresented(const compositionengine::Display&, Fps refreshRate,
 diff --git a/services/surfaceflinger/tests/unittests/LayerSnapshotTest.cpp b/services/surfaceflinger/tests/unittests/LayerSnapshotTest.cpp
-index 9464917..6da3832 100644
+index a733548..a210c30 100644
 --- a/services/surfaceflinger/tests/unittests/LayerSnapshotTest.cpp
 +++ b/services/surfaceflinger/tests/unittests/LayerSnapshotTest.cpp
-@@ -997,6 +997,37 @@ TEST_F(LayerSnapshotTest, translateDataspace) {
-     EXPECT_EQ(getSnapshot({.id = 1})->dataspace, ui::Dataspace::V0_SRGB);
+@@ -1007,6 +1007,37 @@ TEST_F(LayerSnapshotTest, translateDataspace) {
+     EXPECT_EQ(getSnapshot({.id = 1})->dataspace.get(), ui::Dataspace::V0_SRGB);
  }
  
 +TEST_F(LayerSnapshotTest, translateDataspaceUnknownSdrYuvDefaultsToBt709) {

@@ -1,9 +1,9 @@
 diff --git a/packages/SystemUI/Android.bp b/packages/SystemUI/Android.bp
-index 6f24dc7a4..e484cec35 100644
+index c3342a1105243..b11a5c58ba4c3 100644
 --- a/packages/SystemUI/Android.bp
 +++ b/packages/SystemUI/Android.bp
-@@ -1141,3 +1141,40 @@ filegroup {
-         "proguard_kotlin.flags",
+@@ -1470,3 +1470,40 @@ java_library {
+         ":SystemUI_tunable_gen",
      ],
  }
 +
@@ -45,7 +45,7 @@ index 6f24dc7a4..e484cec35 100644
 +}
 diff --git a/packages/SystemUI/SecureSpacesAuthenticationRoboManifest.xml b/packages/SystemUI/SecureSpacesAuthenticationRoboManifest.xml
 new file mode 100644
-index 000000000..89b2d0cad
+index 0000000000000..89b2d0cade455
 --- /dev/null
 +++ b/packages/SystemUI/SecureSpacesAuthenticationRoboManifest.xml
 @@ -0,0 +1,6 @@
@@ -56,7 +56,7 @@ index 000000000..89b2d0cad
 +    <application />
 +</manifest>
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/keyguard/KeyguardAbsKeyInputViewControllerTest.java b/packages/SystemUI/multivalentTests/src/com/android/keyguard/KeyguardAbsKeyInputViewControllerTest.java
-index d8d9ffb99..015f252dd 100644
+index d8d9ffb99d8d3..015f252dd1329 100644
 --- a/packages/SystemUI/multivalentTests/src/com/android/keyguard/KeyguardAbsKeyInputViewControllerTest.java
 +++ b/packages/SystemUI/multivalentTests/src/com/android/keyguard/KeyguardAbsKeyInputViewControllerTest.java
 @@ -19,6 +19,7 @@ package com.android.keyguard;
@@ -123,7 +123,7 @@ index d8d9ffb99..015f252dd 100644
      @EnableFlags(Flags.FLAG_REVAMPED_BOUNCER_MESSAGES)
      public void withFeatureFlagOn_oldMessage_isHidden() {
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/authentication/data/repository/AuthenticationRepositoryTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/authentication/data/repository/AuthenticationRepositoryTest.kt
-index 810b4211b..08d807653 100644
+index cb496d070e79e..9f16645f9170d 100644
 --- a/packages/SystemUI/multivalentTests/src/com/android/systemui/authentication/data/repository/AuthenticationRepositoryTest.kt
 +++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/authentication/data/repository/AuthenticationRepositoryTest.kt
 @@ -27,6 +27,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -135,7 +135,7 @@ index 810b4211b..08d807653 100644
  import com.android.keyguard.KeyguardSecurityModel
  import com.android.systemui.SysuiTestCase
  import com.android.systemui.authentication.shared.model.AuthenticationMethodModel
-@@ -59,6 +61,8 @@ import org.mockito.ArgumentMatchers.anyInt
+@@ -61,6 +63,8 @@ import org.mockito.ArgumentMatchers.eq
  import org.mockito.Mock
  import org.mockito.Mockito.verify
  import org.mockito.MockitoAnnotations
@@ -144,7 +144,7 @@ index 810b4211b..08d807653 100644
  import org.mockito.kotlin.never
  
  @SmallTest
-@@ -209,21 +213,58 @@ class AuthenticationRepositoryTest : SysuiTestCase() {
+@@ -229,6 +233,43 @@ class AuthenticationRepositoryTest : SysuiTestCase() {
          setElapsedRealtime(duration.inWholeMilliseconds)
      }
  
@@ -157,7 +157,7 @@ index 810b4211b..08d807653 100644
 +                .thenReturn(VerifyCredentialResponse.OK)
 +            LockscreenCredential.createPin("123456").use { credential ->
 +                val result = underTest.checkCredential(credential, checkedUser) {}
-+                assertThat(result.checkedUserId).isEqualTo(checkedUser)
++                assertThat(result.userId).isEqualTo(checkedUser)
 +                assertThat(result.matchedUserId).isEqualTo(checkedUser)
 +                verify(lockPatternUtils).checkCredential(eq(credential), eq(checkedUser), any())
 +            }
@@ -188,35 +188,8 @@ index 810b4211b..08d807653 100644
      @Test
      fun hasLockoutOccurred() =
          testScope.runTest {
-             val hasLockoutOccurred by collectLastValue(underTest.hasLockoutOccurred)
-             assertThat(hasLockoutOccurred).isFalse()
- 
--            underTest.reportLockoutStarted(1.seconds)
-+            underTest.reportLockoutStarted(1.seconds, USER_INFOS[0].id)
-             assertThat(hasLockoutOccurred).isTrue()
- 
-             clock.setElapsedRealtime(clock.elapsedRealtime() + 60.seconds.inWholeMilliseconds)
- 
--            underTest.reportAuthenticationAttempt(AuthenticationResult.FAILED)
-+            underTest.reportAuthenticationAttempt(AuthenticationResult.FAILED, USER_INFOS[0].id)
-             assertThat(hasLockoutOccurred).isTrue()
- 
--            underTest.reportAuthenticationAttempt(AuthenticationResult.SUCCEEDED)
-+            underTest.reportAuthenticationAttempt(AuthenticationResult.SUCCEEDED, USER_INFOS[0].id)
-             assertThat(hasLockoutOccurred).isFalse()
-         }
- 
-@@ -235,7 +276,7 @@ class AuthenticationRepositoryTest : SysuiTestCase() {
-             whenever(lockPatternUtils.getStrongAuthForUser(anyInt()))
-                 .thenReturn(STRONG_BIOMETRIC_AUTH_REQUIRED_FOR_SECURE_LOCK_DEVICE)
- 
--            underTest.reportAuthenticationAttempt(AuthenticationResult.SUCCEEDED)
-+            underTest.reportAuthenticationAttempt(AuthenticationResult.SUCCEEDED, USER_INFOS[0].id)
-             verify(lockPatternUtils, never()).userPresent(anyInt())
-             verify(lockPatternUtils, never()).reportSuccessfulPasswordAttempt(anyInt())
-         }
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/authentication/domain/interactor/AuthenticationInteractorTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/authentication/domain/interactor/AuthenticationInteractorTest.kt
-index fc93e68e0..db562a9a5 100644
+index e26d52a4c91c9..1b8ca009d3724 100644
 --- a/packages/SystemUI/multivalentTests/src/com/android/systemui/authentication/domain/interactor/AuthenticationInteractorTest.kt
 +++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/authentication/domain/interactor/AuthenticationInteractorTest.kt
 @@ -17,6 +17,7 @@
@@ -224,10 +197,10 @@ index fc93e68e0..db562a9a5 100644
  
  import android.app.admin.DevicePolicyManager
 +import android.content.pm.UserInfo
- import android.platform.test.annotations.DisableFlags
- import android.platform.test.annotations.EnableFlags
- import android.security.Flags.FLAG_LOCKSCREEN_INDICATE_DUPLICATE_GUESSES
-@@ -113,7 +114,7 @@ class AuthenticationInteractorTest : SysuiTestCase() {
+ import androidx.test.ext.junit.runners.AndroidJUnit4
+ import androidx.test.filters.SmallTest
+ import com.android.internal.logging.latencyTracker
+@@ -107,7 +108,7 @@ class AuthenticationInteractorTest : SysuiTestCase() {
          }
  
      @Test
@@ -236,17 +209,17 @@ index fc93e68e0..db562a9a5 100644
          kosmos.runTest {
              kosmos.fakeAuthenticationRepository.setAuthenticationMethod(Pin)
              val completableDeferred = kosmos.fakeAuthenticationRepository.deferFullSuccessResult()
-@@ -124,11 +125,54 @@ class AuthenticationInteractorTest : SysuiTestCase() {
+@@ -118,11 +119,54 @@ class AuthenticationInteractorTest : SysuiTestCase() {
                      underTest.authenticate(FakeAuthenticationRepository.DEFAULT_PIN)
                  }
              runCurrent()
--            assertThat(onAuthenticationResult).isTrue()
+-            assertThat(onAuthenticationResult?.isSuccessful).isTrue()
 +            assertThat(onAuthenticationResult).isNull()
  
              assertThat(job.isActive).isTrue()
              completableDeferred.complete(Unit)
              job.join()
-+            assertThat(onAuthenticationResult).isTrue()
++            assertThat(onAuthenticationResult?.isSuccessful).isTrue()
 +        }
 +
 +    @Test
@@ -292,86 +265,30 @@ index fc93e68e0..db562a9a5 100644
          }
  
      @Test
-@@ -309,7 +353,7 @@ class AuthenticationInteractorTest : SysuiTestCase() {
-             kosmos.fakeAuthenticationRepository.apply {
-                 setAuthenticationMethod(Pin)
-                 setAutoConfirmFeatureEnabled(true)
--                reportLockoutStarted(42.milliseconds)
-+                reportLockoutStarted(42.milliseconds, userId = 0)
-             }
- 
-             val correctPin = FakeAuthenticationRepository.DEFAULT_PIN
-diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/bouncer/ui/viewmodel/BouncerMessageViewModelTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/bouncer/ui/viewmodel/BouncerMessageViewModelTest.kt
-index 400ec1980..9bd5cc250 100644
---- a/packages/SystemUI/multivalentTests/src/com/android/systemui/bouncer/ui/viewmodel/BouncerMessageViewModelTest.kt
-+++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/bouncer/ui/viewmodel/BouncerMessageViewModelTest.kt
-@@ -972,7 +972,8 @@ class BouncerMessageViewModelTest : SysuiTestCase() {
-                     assertThat(bouncerMessage?.text).isEqualTo(text)
- 
-                     kosmos.fakeAuthenticationRepository.reportAuthenticationAttempt(
--                        AuthenticationResult.SUCCEEDED
-+                        AuthenticationResult.SUCCEEDED,
-+                        userId = 0,
-                     )
- 
-                     job.cancelAndJoin()
-diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/bouncer/ui/viewmodel/PasswordBouncerViewModelTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/bouncer/ui/viewmodel/PasswordBouncerViewModelTest.kt
-index 8fc666a02..e47b29210 100644
---- a/packages/SystemUI/multivalentTests/src/com/android/systemui/bouncer/ui/viewmodel/PasswordBouncerViewModelTest.kt
-+++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/bouncer/ui/viewmodel/PasswordBouncerViewModelTest.kt
-@@ -507,12 +507,16 @@ class PasswordBouncerViewModelTest : SysuiTestCase() {
-         if (isLockedOut) {
-             repeat(failedAttemptCount) {
-                 fakeAuthenticationRepository.reportAuthenticationAttempt(
--                    AuthenticationResult.FAILED
-+                    AuthenticationResult.FAILED,
-+                    userId = 0,
-                 )
-             }
--            fakeAuthenticationRepository.reportLockoutStarted(30.seconds)
-+            fakeAuthenticationRepository.reportLockoutStarted(30.seconds, userId = 0)
-         } else {
--            fakeAuthenticationRepository.reportAuthenticationAttempt(AuthenticationResult.SUCCEEDED)
-+            fakeAuthenticationRepository.reportAuthenticationAttempt(
-+                AuthenticationResult.SUCCEEDED,
-+                userId = 0,
-+            )
-         }
-         isInputEnabled.value = !isLockedOut
- 
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/deviceentry/domain/interactor/DeviceUnlockedInteractorTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/deviceentry/domain/interactor/DeviceUnlockedInteractorTest.kt
-index fddd02821..ff9f844b0 100644
+index 6ada699eb2cf3..c009312573344 100644
 --- a/packages/SystemUI/multivalentTests/src/com/android/systemui/deviceentry/domain/interactor/DeviceUnlockedInteractorTest.kt
 +++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/deviceentry/domain/interactor/DeviceUnlockedInteractorTest.kt
-@@ -1029,7 +1029,10 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
-             assertThat(deviceUnlockStatus?.deviceUnlockSource).isNull()
+@@ -1468,9 +1468,12 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
+         // 2. Simulate auth success but for secondary user (ID 2)
+         authenticationRepository.checkCredentialUserIdOverride = secondaryUser.id
  
-             // Mock primary auth on bouncer
--            authenticationRepository.reportAuthenticationAttempt(AuthenticationResult.SUCCEEDED)
-+            authenticationRepository.reportAuthenticationAttempt(
-+                AuthenticationResult.SUCCEEDED,
-+                userId = 0,
-+            )
+-        // 3. Trigger auth
+-        kosmos.authenticationInteractor.authenticate(FakeAuthenticationRepository.DEFAULT_PIN)
++        // 3. Trigger auth; a mismatched verifier identity is rejected outright.
++        val attempt = runCatching {
++            kosmos.authenticationInteractor.authenticate(FakeAuthenticationRepository.DEFAULT_PIN)
++        }
+         runCurrent()
++        assertThat(attempt.exceptionOrNull()).isInstanceOf(IllegalStateException::class.java)
  
-             // Mock primary auth secure lock device flag cleared
-             kosmos.fakeSecureLockDeviceRepository.onSuccessfulPrimaryAuth()
-@@ -1129,7 +1132,10 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
- 
-             // Mock primary auth on bouncer
-             kosmos.fakeSecureLockDeviceRepository.onSuccessfulPrimaryAuth()
--            authenticationRepository.reportAuthenticationAttempt(AuthenticationResult.SUCCEEDED)
-+            authenticationRepository.reportAuthenticationAttempt(
-+                AuthenticationResult.SUCCEEDED,
-+                userId = 0,
-+            )
- 
-             // Mock primary auth secure lock device flag cleared
-             kosmos.fakeSecureLockDeviceRepository.onSuccessfulPrimaryAuth()
+         // 4. Device should REMAIN locked because the auth result was for a different user
+         assertThat(deviceUnlockStatus?.isUnlocked).isFalse()
 diff --git a/packages/SystemUI/src/com/android/keyguard/KeyguardAbsKeyInputViewController.java b/packages/SystemUI/src/com/android/keyguard/KeyguardAbsKeyInputViewController.java
-index 127f5da68..6fa66c3e6 100644
+index 62433ab9acb1e..f168e4b3bb23a 100644
 --- a/packages/SystemUI/src/com/android/keyguard/KeyguardAbsKeyInputViewController.java
 +++ b/packages/SystemUI/src/com/android/keyguard/KeyguardAbsKeyInputViewController.java
-@@ -65,6 +65,19 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
+@@ -63,6 +63,19 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
      private CountDownTimer mCountdownTimer;
      private boolean mDismissing;
      protected AsyncTask<?, ?, ?> mPendingLockCheck;
@@ -391,7 +308,7 @@ index 127f5da68..6fa66c3e6 100644
      protected boolean mResumed;
      protected boolean mLockedOut;
      private static final String TAG = "KeyguardAbsKeyInputViewController";
-@@ -128,7 +141,7 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
+@@ -126,7 +139,7 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
          // if the user is currently locked out, enforce it.
          Duration lockoutEndTime = mLockPatternUtils.getLockoutEndTime(
                  mSelectedUserInteractor.getSelectedUserId());
@@ -400,7 +317,7 @@ index 127f5da68..6fa66c3e6 100644
              handleAttemptLockout(lockoutEndTime);
          }
      }
-@@ -244,9 +257,11 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
+@@ -242,9 +255,11 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
  
      protected void verifyPasswordAndUnlock() {
          if (mDismissing) return; // already verified but haven't been dismissed; don't do it again.
@@ -413,7 +330,7 @@ index 127f5da68..6fa66c3e6 100644
          mView.setPasswordEntryInputEnabled(false);
          if (mPendingLockCheck != null) {
              mPendingLockCheck.cancel(false);
-@@ -267,6 +282,58 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
+@@ -265,6 +280,58 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
          mLatencyTracker.onActionStart(ACTION_CHECK_CREDENTIAL_UNLOCKED);
  
          mKeyguardUpdateMonitor.setCredentialAttempted();
@@ -472,7 +389,7 @@ index 127f5da68..6fa66c3e6 100644
          mPendingLockCheck = mLockPatternChecker.checkCredential(
                  mLockPatternUtils,
                  password,
-@@ -276,10 +343,8 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
+@@ -274,10 +341,8 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
                      @Override
                      public void onEarlyMatched() {
                          mLatencyTracker.onActionEnd(ACTION_CHECK_CREDENTIAL);
@@ -485,9 +402,9 @@ index 127f5da68..6fa66c3e6 100644
                      }
  
                      @Override
-@@ -289,19 +354,22 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
-                         boolean isDuplicate = lockscreenIndicateDuplicateGuesses()
-                                 && response.isCredAlreadyTried();
+@@ -286,19 +351,22 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
+                         Duration timeout = response.getTimeout();
+                         boolean isDuplicate = response.isCredAlreadyTried();
                          mLatencyTracker.onActionEnd(ACTION_CHECK_CREDENTIAL_UNLOCKED);
 -                        mView.setPasswordEntryInputEnabled(true);
 -                        mPendingLockCheck = null;
@@ -515,7 +432,7 @@ index 127f5da68..6fa66c3e6 100644
                          mLatencyTracker.onActionEnd(ACTION_CHECK_CREDENTIAL_UNLOCKED);
                          password.zeroize();
                      }
-@@ -320,6 +388,28 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
+@@ -317,6 +385,28 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
      }
  
      protected void onUserInput() {
@@ -544,7 +461,7 @@ index 127f5da68..6fa66c3e6 100644
          mFalsingCollector.updateFalseConfidence(FalsingClassifier.Result.passed(0.6));
          getKeyguardSecurityCallback().userActivity();
          getKeyguardSecurityCallback().onUserInput();
-@@ -335,6 +425,8 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
+@@ -332,6 +422,8 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
      @Override
      public void onPause() {
          mResumed = false;
@@ -554,10 +471,10 @@ index 127f5da68..6fa66c3e6 100644
          if (mCountdownTimer != null) {
              mCountdownTimer.cancel();
 diff --git a/packages/SystemUI/src/com/android/systemui/authentication/data/repository/AuthenticationRepository.kt b/packages/SystemUI/src/com/android/systemui/authentication/data/repository/AuthenticationRepository.kt
-index 3f23a4e7d..a0a393c3c 100644
+index 06f8c412336de..fb467a8ac5493 100644
 --- a/packages/SystemUI/src/com/android/systemui/authentication/data/repository/AuthenticationRepository.kt
 +++ b/packages/SystemUI/src/com/android/systemui/authentication/data/repository/AuthenticationRepository.kt
-@@ -56,6 +56,12 @@ import com.android.systemui.util.time.SystemClock
+@@ -57,6 +57,12 @@ import com.android.systemui.util.time.SystemClock
  import dagger.Binds
  import dagger.Module
  import java.util.function.Function
@@ -570,30 +487,31 @@ index 3f23a4e7d..a0a393c3c 100644
  import javax.inject.Inject
  import kotlin.time.Duration
  import kotlin.time.Duration.Companion.ZERO
-@@ -166,6 +172,7 @@ interface AuthenticationRepository {
+@@ -167,6 +173,7 @@ interface AuthenticationRepository {
       */
      suspend fun checkCredential(
          credential: LockscreenCredential,
 +        @UserIdInt userId: Int,
-         onEarlyMatched: () -> Unit,
+         onEarlyMatched: (Int) -> Unit,
      ): AuthenticationResultModel
  
-@@ -175,11 +182,12 @@ interface AuthenticationRepository {
+@@ -176,12 +183,12 @@ interface AuthenticationRepository {
      /** Reports an authentication attempt. Skipped attempts are not reported downstream. */
      suspend fun reportAuthenticationAttempt(
          result: AuthenticationResult,
+-        userId: Int,
 +        @UserIdInt userId: Int,
          isDuplicate: Boolean = false,
      )
  
      /** Reports that the user has entered a temporary device lockout (throttling). */
--    suspend fun reportLockoutStarted(duration: Duration)
+-    suspend fun reportLockoutStarted(duration: Duration, userId: Int)
 +    suspend fun reportLockoutStarted(duration: Duration, @UserIdInt userId: Int)
  
      /**
       * Returns the current maximum number of login attempts that are allowed before the device or
-@@ -258,5 +258,12 @@ constructor(
-     @SceneFrameworkTableLog private val tableLogBuffer: TableLogBuffer,
+@@ -264,6 +271,13 @@ constructor(
+     secureLockDeviceRepository: SecureLockDeviceRepository,
  ) : AuthenticationRepository {
  
 +    private var secureSpaceEntry: SecureSpaceEntryCoordinator? = null
@@ -605,7 +523,8 @@ index 3f23a4e7d..a0a393c3c 100644
 +
      override val hintedPinLength: Int = 6
  
-@@ -383,10 +398,16 @@ constructor(
+     override val patternSize: StateFlow<Byte> =
+@@ -379,10 +393,16 @@ constructor(
          _failedAuthenticationAttempts.asStateFlow()
  
      override val lockoutEndTime: Duration?
@@ -624,12 +543,12 @@ index 3f23a4e7d..a0a393c3c 100644
  
      private val _hasLockoutOccurred = MutableStateFlow(false)
      override val hasLockoutOccurred: StateFlow<Boolean> = _hasLockoutOccurred.asStateFlow()
-@@ -410,12 +431,52 @@ constructor(
+@@ -406,19 +426,56 @@ constructor(
  
      override suspend fun checkCredential(
          credential: LockscreenCredential,
 +        @UserIdInt userId: Int,
-         onEarlyMatched: () -> Unit,
+         onEarlyMatched: (Int) -> Unit,
      ): AuthenticationResultModel {
 +        val coordinator = secureSpaceEntry
 +        if (SceneContainerFlag.isEnabled && coordinator != null) {
@@ -641,21 +560,21 @@ index 3f23a4e7d..a0a393c3c 100644
 +                        override fun isActive() = active.get()
 +                        override fun onAccepted() {
 +                            if (continuation.isActive) continuation.resume(
-+                                AuthenticationResultModel(checkedUserId = userId,
++                                AuthenticationResultModel(userId = userId,
 +                                    isHandoffPending = true))
 +                        }
 +                        override fun onCurrentUserChecked(
 +                            response: com.android.internal.widget.VerifyCredentialResponse,
 +                        ) {
 +                            if (continuation.isActive) continuation.resume(
-+                                AuthenticationResultModel(checkedUserId = userId,
++                                AuthenticationResultModel(userId = userId,
 +                                    isSuccessful = response.isMatched,
 +                                    lockoutDuration = response.timeout.toKotlinDuration(),
 +                                    isDuplicate = response.isCredAlreadyTried))
 +                        }
 +                        override fun onRejected(response: SecureSpaceCredentialResponse) {
 +                            if (continuation.isActive) continuation.resume(
-+                                AuthenticationResultModel(checkedUserId = userId,
++                                AuthenticationResultModel(userId = userId,
 +                                    lockoutDuration = (coordinator.lockoutEndTimeMillis
 +                                        - clock.elapsedRealtime()).coerceAtLeast(0).milliseconds,
 +                                    isInconclusive = !response.isAllCertainlyIncorrect))
@@ -671,46 +590,39 @@ index 3f23a4e7d..a0a393c3c 100644
 +            if (routed != null) return routed
 +        }
          return withContext(backgroundDispatcher) {
--            val response =
--                lockPatternUtils.checkCredential(credential, selectedUserId) { onEarlyMatched() }
-+            val response = lockPatternUtils.checkCredential(credential, userId) { onEarlyMatched() }
+-            val userIdForAuth = selectedUserId
+             val response =
+-                lockPatternUtils.checkCredential(credential, userIdForAuth) {
+-                    onEarlyMatched(userIdForAuth)
+-                }
++                lockPatternUtils.checkCredential(credential, userId) { onEarlyMatched(userId) }
              return@withContext AuthenticationResultModel(
-+                checkedUserId = userId,
                  isSuccessful = response.isMatched,
                  lockoutDuration = response.timeout.toKotlinDuration(),
-                 isDuplicate = lockscreenIndicateDuplicateGuesses() && response.isCredAlreadyTried,
-@@ -429,6 +490,7 @@ constructor(
+                 isDuplicate = response.isCredAlreadyTried,
+-                userId = userIdForAuth,
++                userId = userId,
+             )
+         }
+     }
+@@ -429,7 +486,7 @@ constructor(
  
      override suspend fun reportAuthenticationAttempt(
          result: AuthenticationResult,
+-        userId: Int,
 +        @UserIdInt userId: Int,
          isDuplicate: Boolean,
      ) {
          withContext(backgroundDispatcher) {
-@@ -438,7 +500,7 @@ constructor(
-                         secureLockDevice() &&
-                             SceneContainerFlag.isEnabled &&
-                             lockPatternUtils
--                                .getStrongAuthForUser(selectedUserId)
-+                                .getStrongAuthForUser(userId)
-                                 .and(STRONG_BIOMETRIC_AUTH_REQUIRED_FOR_SECURE_LOCK_DEVICE) != 0
-                     ) {
-                         Log.d(
-@@ -447,31 +509,36 @@ constructor(
-                                 "biometric authentication before unlocking.",
-                         )
-                     } else {
--                        lockPatternUtils.userPresent(selectedUserId)
--                        lockPatternUtils.reportSuccessfulPasswordAttempt(selectedUserId)
-+                        lockPatternUtils.userPresent(userId)
-+                        lockPatternUtils.reportSuccessfulPasswordAttempt(userId)
+@@ -451,28 +508,33 @@ constructor(
+                         lockPatternUtils.userPresent(userId)
+                         lockPatternUtils.reportSuccessfulPasswordAttempt(userId)
                      }
 -                    _hasLockoutOccurred.value = false
 +                    if (selectedUserId == userId) _hasLockoutOccurred.value = false
                  }
                  AuthenticationResult.FAILED -> {
--                    lockPatternUtils.reportFailedPasswordAttempt(selectedUserId)
-+                    lockPatternUtils.reportFailedPasswordAttempt(userId)
+                     lockPatternUtils.reportFailedPasswordAttempt(userId)
                  }
 -                AuthenticationResult.SKIPPED -> {
 +                AuthenticationResult.SKIPPED, AuthenticationResult.HANDOFF_PENDING -> {
@@ -734,11 +646,10 @@ index 3f23a4e7d..a0a393c3c 100644
          }
      }
  
--    override suspend fun reportLockoutStarted(duration: Duration) {
+-    override suspend fun reportLockoutStarted(duration: Duration, userId: Int) {
 +    override suspend fun reportLockoutStarted(duration: Duration, @UserIdInt userId: Int) {
          withContext(backgroundDispatcher) {
--            lockPatternUtils.reportPasswordLockout(duration.toJavaDuration(), selectedUserId)
-+            lockPatternUtils.reportPasswordLockout(duration.toJavaDuration(), userId)
+             lockPatternUtils.reportPasswordLockout(duration.toJavaDuration(), userId)
          }
 -        _hasLockoutOccurred.value = true
 +        if (selectedUserId == userId) _hasLockoutOccurred.value = true
@@ -746,7 +657,7 @@ index 3f23a4e7d..a0a393c3c 100644
  
      private suspend fun getFailedAuthenticationAttemptCount(): Int {
 diff --git a/packages/SystemUI/src/com/android/systemui/authentication/domain/interactor/AuthenticationInteractor.kt b/packages/SystemUI/src/com/android/systemui/authentication/domain/interactor/AuthenticationInteractor.kt
-index 9f3a8e059..dddb5b23c 100644
+index 01ec7a13ba46d..0d9a2f5383886 100644
 --- a/packages/SystemUI/src/com/android/systemui/authentication/domain/interactor/AuthenticationInteractor.kt
 +++ b/packages/SystemUI/src/com/android/systemui/authentication/domain/interactor/AuthenticationInteractor.kt
 @@ -48,7 +48,9 @@ import kotlinx.coroutines.CancellationException
@@ -759,17 +670,18 @@ index 9f3a8e059..dddb5b23c 100644
  import kotlinx.coroutines.flow.Flow
  import kotlinx.coroutines.flow.SharingStarted
  import kotlinx.coroutines.flow.StateFlow
-@@ -259,42 +261,75 @@ constructor(
+@@ -265,49 +267,79 @@ constructor(
              throw IllegalArgumentException("Input was empty!")
          }
  
 +        val attemptUserId = selectedUserInteractor.getSelectedUserId()
          val authMethod = authenticationMethod.value
          if (shouldSkipAuthenticationAttempt(authMethod, tryAutoConfirm, input.size)) {
-             if (lockscreenIndicateDuplicateGuesses() && !tryAutoConfirm) {
+             if (!tryAutoConfirm) {
                  // skips during auto confirm do not appear to be attempts from a user perspective
                  repository.reportAuthenticationAttempt(
                      AuthenticationResult.SKIPPED,
+-                    userId = selectedUserInteractor.getSelectedUserId(),
 +                    userId = attemptUserId,
                      isDuplicate = false,
                  )
@@ -790,17 +702,15 @@ index 9f3a8e059..dddb5b23c 100644
          try {
 -            var successEmitted = false
              val authenticationResult =
--                repository.checkCredential(credential) {
+-                repository.checkCredential(credential) { authedUserId ->
 +                repository.checkCredential(credential, attemptUserId) {
 +                    // Early matching is a latency signal only. A user may switch or cancel while
 +                    // the full verifier result is still pending; it must not dismiss Keyguard.
                      latencyTracker.onActionEnd(LatencyTracker.ACTION_CHECK_CREDENTIAL)
 -                    if (!successEmitted) {
 -                        successEmitted = true
--                        notifyOnAuthResultListeners(true)
--                    }
-                 }
-             credential.zeroize()
++                }
++            credential.zeroize()
 +            currentCoroutineContext().ensureActive()
 +            if (authenticationResult.isHandoffPending || authenticationResult.isInconclusive) {
 +                latencyTracker.onActionEnd(LatencyTracker.ACTION_CHECK_CREDENTIAL)
@@ -812,63 +722,72 @@ index 9f3a8e059..dddb5b23c 100644
 +                    // without incrementing the originating user's policy failure counter.
 +                    if (authenticationResult.lockoutDuration.isPositive()) {
 +                        repository.reportLockoutStarted(authenticationResult.lockoutDuration,
-+                            authenticationResult.checkedUserId)
++                            authenticationResult.userId)
 +                        currentCoroutineContext().ensureActive()
 +                        if (selectedUserInteractor.getSelectedUserId() != attemptUserId) {
 +                            return AuthenticationResult.SKIPPED
 +                        }
-+                        notifyOnAuthResultListeners(false)
+                         notifyOnAuthResultListeners(
+-                            UserAuthResult(isSuccessful = true, userId = authedUserId)
++                            UserAuthResult(isSuccessful = false, userId = attemptUserId)
+                         )
+-                    }
 +                        AuthenticationResult.FAILED
 +                    } else AuthenticationResult.SKIPPED
-+                }
+                 }
+-            credential.zeroize()
+-            latencyTracker.onActionEnd(LatencyTracker.ACTION_CHECK_CREDENTIAL_UNLOCKED)
 +            }
-+            check(authenticationResult.checkedUserId == attemptUserId) {
++            check(authenticationResult.userId == attemptUserId) {
 +                "Credential result has a different user identity"
 +            }
- 
++
              if (authenticationResult.isSuccessful) {
-                 latencyTracker.onActionEnd(LatencyTracker.ACTION_CHECK_CREDENTIAL_UNLOCKED)
--                repository.reportAuthenticationAttempt(AuthenticationResult.SUCCEEDED)
++                latencyTracker.onActionEnd(LatencyTracker.ACTION_CHECK_CREDENTIAL_UNLOCKED)
+                 repository.reportAuthenticationAttempt(
+-                    result = AuthenticationResult.SUCCEEDED,
+-                    userId = authenticationResult.userId,
++                    AuthenticationResult.SUCCEEDED,
++                    userId = authenticationResult.matchedUserId!!,
+                 )
 -                latencyTracker.onActionStart(LatencyTracker.ACTION_LOCKSCREEN_UNLOCK)
 -                if (!successEmitted) {
 -                    successEmitted = true
--                    notifyOnAuthResultListeners(true)
-+                repository.reportAuthenticationAttempt(
-+                    AuthenticationResult.SUCCEEDED,
-+                    userId = authenticationResult.matchedUserId!!,
-+                )
+-                    notifyOnAuthResultListeners(
+-                        UserAuthResult(isSuccessful = true, userId = authenticationResult.userId)
+-                    )
 +                currentCoroutineContext().ensureActive()
 +                if (selectedUserInteractor.getSelectedUserId() != attemptUserId) {
 +                    return AuthenticationResult.SKIPPED
                  }
 +                latencyTracker.onActionStart(LatencyTracker.ACTION_LOCKSCREEN_UNLOCK)
-+                notifyOnAuthResultListeners(true)
++                notifyOnAuthResultListeners(
++                    UserAuthResult(isSuccessful = true, userId = attemptUserId)
++                )
  
                  // Force a garbage collection in an attempt to erase any credentials left in memory.
                  // Do it after a 5-sec delay to avoid making the bouncer dismiss animation janky.
-@@ -306,20 +341,30 @@ constructor(
+@@ -318,7 +350,7 @@ constructor(
+ 
              // Authentication failed.
              repository.reportAuthenticationAttempt(
-                 AuthenticationResult.FAILED,
--                authenticationResult.isDuplicate,
-+                userId = authenticationResult.checkedUserId,
-+                isDuplicate = authenticationResult.isDuplicate,
+-                result = AuthenticationResult.FAILED,
++                AuthenticationResult.FAILED,
+                 userId = authenticationResult.userId,
+                 isDuplicate = authenticationResult.isDuplicate,
              )
- 
-             if (authenticationResult.lockoutDuration.isPositive()) {
-                 // Lockout has been triggered.
--                repository.reportLockoutStarted(authenticationResult.lockoutDuration)
-+                repository.reportLockoutStarted(
-+                    authenticationResult.lockoutDuration,
-+                    authenticationResult.checkedUserId,
-+                )
+@@ -331,14 +363,20 @@ constructor(
+                 )
              }
  
 +            currentCoroutineContext().ensureActive()
 +            if (selectedUserInteractor.getSelectedUserId() != attemptUserId) {
 +                return AuthenticationResult.SKIPPED
 +            }
-             notifyOnAuthResultListeners(false)
+             notifyOnAuthResultListeners(
+-                UserAuthResult(isSuccessful = false, userId = authenticationResult.userId)
++                UserAuthResult(isSuccessful = false, userId = attemptUserId)
+             )
              return AuthenticationResult.FAILED
          } catch (ex: CancellationException) {
              // The authentication action has been cancelled, likely due to the user leaving the UI.
@@ -879,7 +798,7 @@ index 9f3a8e059..dddb5b23c 100644
          }
      }
  
-@@ -421,7 +466,7 @@ constructor(
+@@ -440,7 +478,7 @@ constructor(
                      input
                          .map { it as AuthenticationPatternCoordinate }
                          .map { LockPatternView.Cell.of(it.y, it.x, patternSize.value) },
@@ -889,7 +808,7 @@ index 9f3a8e059..dddb5b23c 100644
              else -> null
          }
 diff --git a/packages/SystemUI/src/com/android/systemui/authentication/shared/model/AuthenticationResult.kt b/packages/SystemUI/src/com/android/systemui/authentication/shared/model/AuthenticationResult.kt
-index 767a1b32f..9744f2174 100644
+index 767a1b32f2f2d..9744f217440e6 100644
 --- a/packages/SystemUI/src/com/android/systemui/authentication/shared/model/AuthenticationResult.kt
 +++ b/packages/SystemUI/src/com/android/systemui/authentication/shared/model/AuthenticationResult.kt
 @@ -24,4 +24,6 @@ enum class AuthenticationResult {
@@ -900,7 +819,7 @@ index 767a1b32f..9744f2174 100644
 +    HANDOFF_PENDING,
  }
 diff --git a/packages/SystemUI/src/com/android/systemui/authentication/shared/model/AuthenticationResultModel.kt b/packages/SystemUI/src/com/android/systemui/authentication/shared/model/AuthenticationResultModel.kt
-index ab0e01240..ab0188697 100644
+index 87cd113498224..2fd8eeebfc4eb 100644
 --- a/packages/SystemUI/src/com/android/systemui/authentication/shared/model/AuthenticationResultModel.kt
 +++ b/packages/SystemUI/src/com/android/systemui/authentication/shared/model/AuthenticationResultModel.kt
 @@ -16,6 +16,7 @@
@@ -911,13 +830,14 @@ index ab0e01240..ab0188697 100644
  import kotlin.time.Duration
  
  /** Models the result of an authentication attempt. */
-@@ -26,4 +27,14 @@ data class AuthenticationResultModel(
+@@ -26,6 +27,14 @@ data class AuthenticationResultModel(
      val lockoutDuration: Duration = Duration.ZERO,
      /** If [isSuccessful] is `false`, whether the attempt was a duplicate. */
      val isDuplicate: Boolean = false,
--)
+-    /** User ID associated with the authentication attempt. */
 +    /** Identity actually sent to the hardware verifier, including failed/throttled attempts. */
-+    val checkedUserId: Int = UserHandle.USER_NULL,
+     val userId: Int,
+-)
 +    /** A native handoff owns completion; this response cannot directly dismiss keyguard. */
 +    val isHandoffPending: Boolean = false,
 +    /** Hardware retry, cancellation or service failure cannot establish a wrong credential. */
@@ -925,14 +845,14 @@ index ab0e01240..ab0188697 100644
 +) {
 +    /** A successful result identifies a user; an unsuccessful result never authenticates one. */
 +    val matchedUserId: Int?
-+        get() = checkedUserId.takeIf { isSuccessful && it != UserHandle.USER_NULL }
++        get() = userId.takeIf { isSuccessful && it != UserHandle.USER_NULL }
 +}
 diff --git a/packages/SystemUI/tests/robolectric/src/com/android/systemui/authentication/SecureSpaceAuthenticationIdentityTest.kt b/packages/SystemUI/tests/robolectric/src/com/android/systemui/authentication/SecureSpaceAuthenticationIdentityTest.kt
 new file mode 100644
-index 000000000..4e9321c49
+index 0000000000000..962f97d62ad3a
 --- /dev/null
 +++ b/packages/SystemUI/tests/robolectric/src/com/android/systemui/authentication/SecureSpaceAuthenticationIdentityTest.kt
-@@ -0,0 +1,282 @@
+@@ -0,0 +1,285 @@
 +/*
 + * Copyright (C) 2026 The Evolution X Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -940,6 +860,7 @@ index 000000000..4e9321c49
 +package com.android.systemui.authentication
 +
 +import android.app.Application
++import android.os.UserHandle
 +import android.security.Flags
 +import com.android.internal.util.LatencyTracker
 +import com.android.internal.widget.LockscreenCredential
@@ -948,6 +869,8 @@ index 000000000..4e9321c49
 +import com.android.systemui.authentication.domain.interactor.AuthenticationInteractor
 +import com.android.systemui.authentication.shared.model.AuthenticationResult
 +import com.android.systemui.authentication.shared.model.AuthenticationResultModel
++import com.android.systemui.authentication.shared.model.UserAuthResult
++import com.android.systemui.user.data.repository.UserRepository
 +import com.android.systemui.user.domain.interactor.SelectedUserInteractor
 +import com.android.systemui.util.time.SystemClock
 +import com.google.common.truth.Truth.assertThat
@@ -1005,8 +928,8 @@ index 000000000..4e9321c49
 +    private fun AuthenticationInteractor.listen(results: MutableList<Boolean>) {
 +        addOnAuthenticationResultListener(
 +            object : AuthenticationInteractor.OnAuthenticationResultListener {
-+                override fun onAuthenticationResult(isSuccessful: Boolean) {
-+                    results += isSuccessful
++                override fun onAuthenticationResult(authenticationResult: UserAuthResult) {
++                    results += authenticationResult.isSuccessful
 +                }
 +            }
 +        )
@@ -1014,18 +937,18 @@ index 000000000..4e9321c49
 +
 +    @Test
 +    fun successfulResultIdentifiesUser_failedResultDoesNot() {
-+        assertThat(AuthenticationResultModel(isSuccessful = true, checkedUserId = 10).matchedUserId)
++        assertThat(AuthenticationResultModel(isSuccessful = true, userId = 10).matchedUserId)
 +            .isEqualTo(10)
 +        assertThat(
-+                AuthenticationResultModel(isSuccessful = false, checkedUserId = 10).matchedUserId
++                AuthenticationResultModel(isSuccessful = false, userId = 10).matchedUserId
 +            )
 +            .isNull()
-+        assertThat(AuthenticationResultModel(isSuccessful = true).matchedUserId).isNull()
++        assertThat(AuthenticationResultModel(isSuccessful = true, userId = UserHandle.USER_NULL).matchedUserId).isNull()
 +    }
 +
 +    @Test
 +    fun normalCredential_notifiesOnceAndClearsCredential() = runTest {
-+        val repository = FakeAuthenticationRepository { currentTime }
++        val repository = FakeAuthenticationRepository(mock<UserRepository>()) { currentTime }
 +        val interactor = interactor(repository)
 +        val results = mutableListOf<Boolean>()
 +        interactor.listen(results)
@@ -1041,17 +964,17 @@ index 000000000..4e9321c49
 +
 +    @Test
 +    fun mismatchedVerifierIdentity_failsClosedAndClearsCredential() = runTest {
-+        val delegate = FakeAuthenticationRepository { currentTime }
++        val delegate = FakeAuthenticationRepository(mock<UserRepository>()) { currentTime }
 +        var checkedCredential: LockscreenCredential? = null
 +        val repository =
 +            object : AuthenticationRepository by delegate {
 +                override suspend fun checkCredential(
 +                    credential: LockscreenCredential,
 +                    userId: Int,
-+                    onEarlyMatched: () -> Unit,
++                    onEarlyMatched: (Int) -> Unit,
 +                ): AuthenticationResultModel {
 +                    checkedCredential = credential
-+                    return AuthenticationResultModel(isSuccessful = true, checkedUserId = 10)
++                    return AuthenticationResultModel(isSuccessful = true, userId = 10)
 +                }
 +            }
 +        val interactor = interactor(repository)
@@ -1072,7 +995,7 @@ index 000000000..4e9321c49
 +
 +    @Test
 +    fun earlyMatch_doesNotDismissBeforeFullResult() = runTest {
-+        val repository = FakeAuthenticationRepository { currentTime }
++        val repository = FakeAuthenticationRepository(mock<UserRepository>()) { currentTime }
 +        val fullResult = repository.deferFullSuccessResult()
 +        val interactor = interactor(repository)
 +        val results = mutableListOf<Boolean>()
@@ -1089,7 +1012,7 @@ index 000000000..4e9321c49
 +
 +    @Test
 +    fun selectedUserChanges_creditsOriginalUserAndDoesNotDismissNewUser() = runTest {
-+        val repository = FakeAuthenticationRepository { currentTime }
++        val repository = FakeAuthenticationRepository(mock<UserRepository>()) { currentTime }
 +        val fullResult = repository.deferFullSuccessResult()
 +        val interactor = interactor(repository)
 +        val results = mutableListOf<Boolean>()
@@ -1113,7 +1036,7 @@ index 000000000..4e9321c49
 +
 +    @Test
 +    fun cancellationAfterEarlyMatch_neverDismissesAndClearsCredential() = runTest {
-+        val repository = FakeAuthenticationRepository { currentTime }
++        val repository = FakeAuthenticationRepository(mock<UserRepository>()) { currentTime }
 +        repository.deferFullSuccessResult()
 +        val interactor = interactor(repository)
 +        val results = mutableListOf<Boolean>()
@@ -1132,7 +1055,7 @@ index 000000000..4e9321c49
 +
 +    @Test
 +    fun incorrectCredential_reportsFailureAndClearsCredential() = runTest {
-+        val repository = FakeAuthenticationRepository { currentTime }
++        val repository = FakeAuthenticationRepository(mock<UserRepository>()) { currentTime }
 +        val interactor = interactor(repository)
 +        val results = mutableListOf<Boolean>()
 +        interactor.listen(results)
@@ -1146,16 +1069,16 @@ index 000000000..4e9321c49
 +    }
 +    @Test
 +    fun routedNativeMatch_doesNotPublishGenericSuccessOrReportTwice() = runTest {
-+        val delegate = FakeAuthenticationRepository { currentTime }
++        val delegate = FakeAuthenticationRepository(mock<UserRepository>()) { currentTime }
 +        var checkedCredential: LockscreenCredential? = null
 +        val repository = object : AuthenticationRepository by delegate {
 +            override suspend fun checkCredential(
 +                credential: LockscreenCredential,
 +                userId: Int,
-+                onEarlyMatched: () -> Unit,
++                onEarlyMatched: (Int) -> Unit,
 +            ): AuthenticationResultModel {
 +                checkedCredential = credential
-+                return AuthenticationResultModel(checkedUserId = userId, isHandoffPending = true)
++                return AuthenticationResultModel(userId = userId, isHandoffPending = true)
 +            }
 +        }
 +        val interactor = interactor(repository)
@@ -1171,13 +1094,13 @@ index 000000000..4e9321c49
 +
 +    @Test
 +    fun inconclusiveRoutingResult_neverReportsWrongCredential() = runTest {
-+        val delegate = FakeAuthenticationRepository { currentTime }
++        val delegate = FakeAuthenticationRepository(mock<UserRepository>()) { currentTime }
 +        val repository = object : AuthenticationRepository by delegate {
 +            override suspend fun checkCredential(
 +                credential: LockscreenCredential,
 +                userId: Int,
-+                onEarlyMatched: () -> Unit,
-+            ) = AuthenticationResultModel(checkedUserId = userId, isInconclusive = true)
++                onEarlyMatched: (Int) -> Unit,
++            ) = AuthenticationResultModel(userId = userId, isInconclusive = true)
 +        }
 +        val interactor = interactor(repository)
 +        val results = mutableListOf<Boolean>()
@@ -1190,15 +1113,15 @@ index 000000000..4e9321c49
 +
 +    @Test
 +    fun aggregateNativeRetry_startsCountdownWithoutPolicyFailure() = runTest {
-+        val delegate = FakeAuthenticationRepository { currentTime }
++        val delegate = FakeAuthenticationRepository(mock<UserRepository>()) { currentTime }
 +        var lockoutUser: Int? = null
 +        val retry = kotlin.time.Duration.parse("30s")
 +        val repository = object : AuthenticationRepository by delegate {
 +            override suspend fun checkCredential(
 +                credential: LockscreenCredential,
 +                userId: Int,
-+                onEarlyMatched: () -> Unit,
-+            ) = AuthenticationResultModel(checkedUserId = userId, isInconclusive = true,
++                onEarlyMatched: (Int) -> Unit,
++            ) = AuthenticationResultModel(userId = userId, isInconclusive = true,
 +                lockoutDuration = retry)
 +            override suspend fun reportLockoutStarted(
 +                duration: kotlin.time.Duration, userId: Int,
@@ -1216,10 +1139,10 @@ index 000000000..4e9321c49
 +
 +}
 diff --git a/packages/SystemUI/tests/utils/src/com/android/systemui/authentication/data/repository/FakeAuthenticationRepository.kt b/packages/SystemUI/tests/utils/src/com/android/systemui/authentication/data/repository/FakeAuthenticationRepository.kt
-index 1548027df..e691251de 100644
+index 79a629d930d13..6eeed36730bea 100644
 --- a/packages/SystemUI/tests/utils/src/com/android/systemui/authentication/data/repository/FakeAuthenticationRepository.kt
 +++ b/packages/SystemUI/tests/utils/src/com/android/systemui/authentication/data/repository/FakeAuthenticationRepository.kt
-@@ -120,10 +120,18 @@ class FakeAuthenticationRepository(private val currentTimeMs: () -> Long) :
+@@ -128,11 +128,18 @@ class FakeAuthenticationRepository(
          credentialOverride = pin
      }
  
@@ -1231,14 +1154,14 @@ index 1548027df..e691251de 100644
 +
      override suspend fun reportAuthenticationAttempt(
          result: AuthenticationResult,
-+        userId: Int,
+         userId: Int,
          isDuplicate: Boolean,
      ) {
 +        lastReportedUserId = userId
          when (result) {
              AuthenticationResult.SUCCEEDED -> {
                  _failedAuthenticationAttempts.value = 0
-@@ -135,7 +143,7 @@ class FakeAuthenticationRepository(private val currentTimeMs: () -> Long) :
+@@ -144,7 +151,7 @@ class FakeAuthenticationRepository(
              AuthenticationResult.FAILED -> {
                  _failedAuthenticationAttempts.value++
              }
@@ -1247,63 +1170,20 @@ index 1548027df..e691251de 100644
          }
          _isDuplicateAttempt.value = isDuplicate
      }
-@@ -153,7 +161,7 @@ class FakeAuthenticationRepository(private val currentTimeMs: () -> Long) :
- 
-     private var deferred: CompletableDeferred<Unit>? = null
- 
--    override suspend fun reportLockoutStarted(duration: Duration) {
-+    override suspend fun reportLockoutStarted(duration: Duration, userId: Int) {
-         _lockoutEndTime = (currentTime + duration).takeIf { duration.isPositive() }
-         hasLockoutOccurred.value = true
-         lockoutStartedReportCount++
-@@ -181,8 +189,10 @@ class FakeAuthenticationRepository(private val currentTimeMs: () -> Long) :
+@@ -190,9 +197,11 @@ class FakeAuthenticationRepository(
  
      override suspend fun checkCredential(
          credential: LockscreenCredential,
 +        userId: Int,
-         onEarlyMatched: () -> Unit,
+         onEarlyMatched: (Int) -> Unit,
      ): AuthenticationResultModel {
+-        val userId = checkCredentialUserIdOverride ?: selectedUserId
++        val userId = checkCredentialUserIdOverride ?: userId
 +        lastCheckedCredential = credential
          return credentialCheckingMutex.withLock {
              Log.d(
                  TAG,
-@@ -190,6 +200,7 @@ class FakeAuthenticationRepository(private val currentTimeMs: () -> Long) :
-             )
-             if (credential in previousAttempts) {
-                 return AuthenticationResultModel(
-+                    checkedUserId = userId,
-                     isSuccessful = false,
-                     lockoutDuration = Duration.ZERO,
-                     isDuplicate = true,
-@@ -221,6 +232,7 @@ class FakeAuthenticationRepository(private val currentTimeMs: () -> Long) :
-                 lockoutOverride?.let {
-                     lockoutOverride = null
-                     return@checkCredential AuthenticationResultModel(
-+                        checkedUserId = userId,
-                         isSuccessful = false,
-                         lockoutDuration = it,
-                     )
-@@ -229,9 +241,17 @@ class FakeAuthenticationRepository(private val currentTimeMs: () -> Long) :
- 
-             val failedAttempts = _failedAuthenticationAttempts.value
-             if (isSuccessful || failedAttempts < MAX_FAILED_AUTH_TRIES_BEFORE_LOCKOUT - 1) {
--                AuthenticationResultModel(isSuccessful, lockoutDuration = Duration.ZERO)
-+                AuthenticationResultModel(
-+                    isSuccessful,
-+                    lockoutDuration = Duration.ZERO,
-+                    checkedUserId = userId,
-+                )
-             } else {
--                AuthenticationResultModel(isSuccessful = false, lockoutDuration = LOCKOUT_DURATION)
-+                AuthenticationResultModel(
-+                    isSuccessful = false,
-+                    lockoutDuration = LOCKOUT_DURATION,
-+                    checkedUserId = userId,
-+                )
-             }
-         }
-     }
-@@ -345,7 +365,7 @@ class FakeAuthenticationRepository(private val currentTimeMs: () -> Long) :
+@@ -365,7 +374,7 @@ class FakeAuthenticationRepository(
                      credential.contentEquals(
                          LockPatternUtils.patternToByteArray(
                              expectedCredential as List<LockPatternView.Cell>,
@@ -1312,7 +1192,7 @@ index 1548027df..e691251de 100644
                          )
                      )
                  else -> error("Unsupported credential type $type!")
-@@ -353,8 +373,13 @@ class FakeAuthenticationRepository(private val currentTimeMs: () -> Long) :
+@@ -373,8 +382,13 @@ class FakeAuthenticationRepository(
          }
  
          private fun List<AuthenticationPatternCoordinate>.toCells(): List<LockPatternView.Cell> {

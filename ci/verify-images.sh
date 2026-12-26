@@ -170,9 +170,9 @@ fi
 # and system property actually landed in the built partitions when enabled.
 if [ "${WITH_LINK_TO_PC:-true}" = "true" ]; then
     for rel in \
-        product/priv-app/LinkToPCApp/LinkToWindows.apk \
-        product/priv-app/LinkToPCDeviceIntegrationService/DeviceIntegrationService.apk \
-        system_ext/app/LinkToPCCrossDeviceServiceBroker/CrossDeviceServiceBroker.apk \
+        product/priv-app/LinkToPCApp/LinkToPCApp.apk \
+        product/priv-app/LinkToPCDeviceIntegrationService/LinkToPCDeviceIntegrationService.apk \
+        system_ext/app/LinkToPCCrossDeviceServiceBroker/LinkToPCCrossDeviceServiceBroker.apk \
         system_ext/bin/virtual_keyboard \
         product/etc/permissions/privapp-permissions-link-to-pc.xml \
         system/etc/sysconfig/link-to-pc.xml; do

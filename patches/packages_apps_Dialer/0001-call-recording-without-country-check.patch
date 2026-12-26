@@ -1,0 +1,14 @@
+diff --git a/java/com/android/incallui/CallButtonPresenter.java b/java/com/android/incallui/CallButtonPresenter.java
+index 8da3b20..070f6ec 100644
+--- a/java/com/android/incallui/CallButtonPresenter.java
++++ b/java/com/android/incallui/CallButtonPresenter.java
+@@ -500,7 +500,8 @@ public class CallButtonPresenter
+     final CallRecorder recorder = CallRecorder.getInstance();
+     final UserManager userManager = getContext().getSystemService(UserManager.class);
+ 
+-    final boolean showCallRecordOption = recorder.canRecordInCurrentCountry()
++    // Offered in every country; the per-country allow list is not consulted.
++    final boolean showCallRecordOption = recorder.isEnabled()
+         && !isVideo && call.getState() == DialerCallState.ACTIVE
+         && userManager.isUserUnlocked();
+ 

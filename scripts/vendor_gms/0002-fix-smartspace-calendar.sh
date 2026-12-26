@@ -50,7 +50,7 @@ if [[ "$fingerprint" = "$previous_fingerprint" && "$current_hash" = "$previous_o
     exit 0
 fi
 case "$current_hash" in
-    8371170e6b80c2ce842592171bce7d65f8aeaeae78955bb414517d6883109f2c|417c0a7aa18f7c54174bba33bf02fba623ead200f4a54cd0ce66c57d6c8fdc1a|3c3d21f9618fd25db7ce8b25953e9d6e35634ee615b1035b5b3bf068b2dbca73|2ee8d0cf572d9f4bdb1c8289e9e2e12e80d09dc7c1c04c2e1f93fb1e50f0815b|5e85da2d238adfe4eabb7d00db6a6fb16978b6783554681cc88bfa8e817e3716) ;;
+    8371170e6b80c2ce842592171bce7d65f8aeaeae78955bb414517d6883109f2c|9cdd89c59a44d87ef9626cce2c857e749085612cdac20726cb25fb4a438407fb|417c0a7aa18f7c54174bba33bf02fba623ead200f4a54cd0ce66c57d6c8fdc1a|3c3d21f9618fd25db7ce8b25953e9d6e35634ee615b1035b5b3bf068b2dbca73|2ee8d0cf572d9f4bdb1c8289e9e2e12e80d09dc7c1c04c2e1f93fb1e50f0815b|5e85da2d238adfe4eabb7d00db6a6fb16978b6783554681cc88bfa8e817e3716) ;;
     *)
         [[ -n "$previous_output" && "$current_hash" = "$previous_output" ]] || {
             printf 'Unexamined AIAI prebuilt %s; review it before updating the calendar patch.\n' "$current_hash" >&2

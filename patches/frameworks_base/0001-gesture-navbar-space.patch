@@ -1,35 +1,35 @@
 diff --git a/core/java/android/provider/Settings.java b/core/java/android/provider/Settings.java
-index 54e882f39..0c1d012f9 100644
+index 568b7c37cd3b..5d177c294882 100644
 --- a/core/java/android/provider/Settings.java
 +++ b/core/java/android/provider/Settings.java
-@@ -7049,6 +7049,14 @@ public final class Settings {
-          */
-         public static final String QS_BRIGHTNESS_SLIDER_HAPTIC = "qs_brightness_slider_haptic";
+@@ -7033,6 +7033,14 @@ public final class Settings {
+         @android.annotation.Hide
+         public static final String NETWORK_TRAFFIC_AUTOHIDE = "network_traffic_autohide";
  
 +        /**
 +         * Controls the amount of space reserved for the gesture navigation bar.
 +         * Supported modes: 0 for default, 1 for compact and 2 for minimal.
-+         * @hide
 +         */
++        @Hide
 +        public static final String GESTURE_NAVBAR_SPACE_MODE =
 +                "gesture_navbar_space_mode";
 +
          /**
-          * Whether to show seconds next to clock in status bar
-          * 0 - hide (default)
+          * Threshold below which network traffic would be hidden
+          * @hide
 diff --git a/services/core/java/com/android/server/wm/DisplayPolicy.java b/services/core/java/com/android/server/wm/DisplayPolicy.java
-index 8ef7610d6..eacae72f9 100644
+index c22eeb9415cc..b2d02cfbcf33 100644
 --- a/services/core/java/com/android/server/wm/DisplayPolicy.java
 +++ b/services/core/java/com/android/server/wm/DisplayPolicy.java
-@@ -88,6 +88,7 @@ import static android.view.WindowManagerGlobal.ADD_MULTIPLE_SINGLETON;
- import static android.view.WindowManagerGlobal.ADD_OKAY;
+@@ -66,6 +66,7 @@ import static android.view.WindowManagerGlobal.ADD_OKAY;
+ import static android.view.WindowManagerGlobal.ADD_PERMISSION_DENIED;
  import static android.view.WindowManagerPolicyConstants.ACTION_HDMI_PLUGGED;
  import static android.view.WindowManagerPolicyConstants.EXTRA_HDMI_PLUGGED_STATE;
 +import static android.view.WindowManagerPolicyConstants.NAV_BAR_MODE_GESTURAL;
  import static android.window.DisplayAreaOrganizer.FEATURE_UNDEFINED;
  
  import static com.android.internal.protolog.WmProtoLogGroups.WM_DEBUG_ANIM;
-@@ -209,6 +210,14 @@ public class DisplayPolicy {
+@@ -216,6 +217,14 @@ public class DisplayPolicy {
  
      private static final int INSETS_OVERRIDE_INDEX_INVALID = -1;
  
@@ -44,7 +44,7 @@ index 8ef7610d6..eacae72f9 100644
      // TODO(b/266197298): Remove this by a more general protocol from the insets providers.
      private static final boolean USE_CACHED_INSETS_FOR_DISPLAY_SWITCH =
              SystemProperties.getBoolean("persist.wm.debug.cached_insets_switch", true);
-@@ -277,6 +286,8 @@ public class DisplayPolicy {
+@@ -286,6 +295,8 @@ public class DisplayPolicy {
  
      private volatile boolean mHasStatusBar;
      private volatile boolean mHasNavigationBar;
@@ -53,7 +53,7 @@ index 8ef7610d6..eacae72f9 100644
      // Can the navigation bar ever move to the side?
      private volatile boolean mNavigationBarCanMove;
      private volatile boolean mNavigationBarAlwaysShowOnSideGesture;
-@@ -770,6 +781,27 @@ public class DisplayPolicy {
+@@ -809,6 +820,27 @@ public class DisplayPolicy {
          };
          resolver.registerContentObserver(Settings.Secure.getUriFor(
                  "ax_gaming_gesture_lock"), false, gestureLockObserver, UserHandle.USER_ALL);
@@ -81,7 +81,7 @@ index 8ef7610d6..eacae72f9 100644
      }
  
      private void updateForceShowNavBarSettings() {
-@@ -1318,6 +1350,49 @@ public class DisplayPolicy {
+@@ -1389,6 +1421,49 @@ public class DisplayPolicy {
          }
      }
  
@@ -131,7 +131,7 @@ index 8ef7610d6..eacae72f9 100644
      @NonNull
      private static TriFunction<DisplayFrames, WindowState, Rect, Integer> getFrameProvider(
              WindowState win, int index, int overrideIndex) {
-@@ -1342,10 +1417,13 @@ public class DisplayPolicy {
+@@ -1413,10 +1488,13 @@ public class DisplayPolicy {
                      inOutFrame.set(ifp.getArbitraryRectangle());
                      break;
              }

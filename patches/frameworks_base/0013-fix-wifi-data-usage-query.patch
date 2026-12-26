@@ -1,5 +1,5 @@
 diff --git a/packages/SystemUI/AndroidManifest.xml b/packages/SystemUI/AndroidManifest.xml
-index d658b7e..52a198c 100644
+index bf1997edb6964..6d563416409f3 100644
 --- a/packages/SystemUI/AndroidManifest.xml
 +++ b/packages/SystemUI/AndroidManifest.xml
 @@ -71,6 +71,9 @@
@@ -12,10 +12,10 @@ index d658b7e..52a198c 100644
      <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
      <uses-permission android:name="android.permission.OVERRIDE_WIFI_CONFIG" />
      <uses-permission android:name="android.permission.MANAGE_NETWORK_POLICY" />
-diff --git a/packages/SystemUI/src/com/android/systemui/development/ui/compose/BuildNumber.kt b/packages/SystemUI/src/com/android/systemui/development/ui/compose/BuildNumber.kt
-index fc39842..c0500dd 100644
---- a/packages/SystemUI/src/com/android/systemui/development/ui/compose/BuildNumber.kt
-+++ b/packages/SystemUI/src/com/android/systemui/development/ui/compose/BuildNumber.kt
+diff --git a/packages/SystemUI/src/com/android/systemui/development/ui/compose/DataUsage.kt b/packages/SystemUI/src/com/android/systemui/development/ui/compose/DataUsage.kt
+index b446a854866f4..2664f442b0544 100644
+--- a/packages/SystemUI/src/com/android/systemui/development/ui/compose/DataUsage.kt
++++ b/packages/SystemUI/src/com/android/systemui/development/ui/compose/DataUsage.kt
 @@ -16,8 +16,10 @@
  
  package com.android.systemui.development.ui.compose
@@ -27,7 +27,7 @@ index fc39842..c0500dd 100644
  import android.database.ContentObserver
  import android.net.ConnectivityManager
  import android.net.ConnectivityManager.NetworkCallback
-@@ -377,11 +379,7 @@ private class DataUsageQuery(
+@@ -366,11 +368,7 @@ private class DataUsageQuery(
              resolveSubId(activeSubs)
  
              if (isWifiConnected()) {
@@ -40,7 +40,7 @@ index fc39842..c0500dd 100644
              } else if (activeSubs.isNotEmpty()) {
                  duc.setSubscriptionId(subId)
                  val info =
-@@ -400,6 +398,30 @@ private class DataUsageQuery(
+@@ -389,6 +387,30 @@ private class DataUsageQuery(
          }
      }
  

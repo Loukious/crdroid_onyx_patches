@@ -1,8 +1,34 @@
+diff --git a/core/res/res/values/config.xml b/core/res/res/values/config.xml
+index 3c08a21a2e299..d1708d6427c58 100644
+--- a/core/res/res/values/config.xml
++++ b/core/res/res/values/config.xml
+@@ -510,6 +510,9 @@
+          Software implementation will be used if config_hardware_auto_brightness_available is not set -->
+     <bool name="config_automatic_brightness_available">false</bool>
+ 
++    <!-- Opt in to the Onyx stock sensor, mapping and transition policy. -->
++    <bool name="config_enableOnyxAutoBrightness">false</bool>
++
+     <!-- Flag indicating whether we should enable the adaptive sleep.-->
+     <bool name="config_adaptive_sleep_available">false</bool>
+ 
+diff --git a/core/res/res/values/symbols.xml b/core/res/res/values/symbols.xml
+index 7688ad057e733..1725af91dcdd6 100644
+--- a/core/res/res/values/symbols.xml
++++ b/core/res/res/values/symbols.xml
+@@ -2190,6 +2190,7 @@
+   <java-symbol type="bool" name="config_camera_autorotate"/>
+   <java-symbol type="bool" name="config_animateScreenLights" />
+   <java-symbol type="bool" name="config_automatic_brightness_available" />
++  <java-symbol type="bool" name="config_enableOnyxAutoBrightness" />
+   <java-symbol type="bool" name="config_smart_battery_available" />
+   <java-symbol type="bool" name="config_autoBrightnessResetAmbientLuxAfterWarmUp" />
+   <java-symbol type="bool" name="config_notificationHeaderClickableForExpand" />
 diff --git a/services/core/java/com/android/server/display/AutomaticBrightnessController.java b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
-index 4fc03edafe054..4e192f6447bc2 100644
+index 5b791236a9743..fe0b5cbcfdfac 100644
 --- a/services/core/java/com/android/server/display/AutomaticBrightnessController.java
 +++ b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
-@@ -309,9 +309,58 @@ public class AutomaticBrightnessController {
+@@ -308,9 +308,59 @@ public class AutomaticBrightnessController {
      private void stopOneShotLightSensor() {
          if (mAutoBrightnessOneShot && mLightSensorEnabled) {
              mSensorManager.unregisterListener(mLightSensorListener);
@@ -39,7 +65,8 @@ index 4fc03edafe054..4e192f6447bc2 100644
 +                    updateAutoBrightness(true /* sendUpdate */, false /* isManuallySet */);
 +                }, mAmbientLightHorizonLong, mAmbientLightHorizonShort,
 +                mLightSensorWarmUpTimeConfig, mNormalLightSensorRate,
-+                mBrighteningLightDebounceConfig, mDarkeningLightDebounceConfig);
++                mAutoBrightnessConfigData.debounceConfig().brightening(),
++                mAutoBrightnessConfigData.debounceConfig().darkening());
 +        mHandler.removeMessages(MSG_UPDATE_AMBIENT_LUX);
 +        mOnyxBrightnessSensorPolicy.setEnabled(mLightSensorEnabled
 +                && (!mAutoBrightnessOneShot || !mAmbientLuxValid));
@@ -61,7 +88,7 @@ index 4fc03edafe054..4e192f6447bc2 100644
      AutomaticBrightnessController(Callbacks callbacks, Looper looper,
              SensorManager sensorManager, Sensor lightSensor,
              SparseArray<BrightnessMappingStrategy> brightnessMappingStrategyMap,
-@@ -483,7 +532,11 @@ public class AutomaticBrightnessController {
+@@ -472,7 +522,11 @@ public class AutomaticBrightnessController {
              boolean userChangedAutoBrightnessAdjustment, int displayPolicy, int displayState,
              boolean useNormalBrightnessForDoze, boolean shouldResetShortTermModel,
              boolean autoBrightnessOneShot) {
@@ -73,7 +100,7 @@ index 4fc03edafe054..4e192f6447bc2 100644
          boolean changed = setBrightnessConfiguration(configuration, shouldResetShortTermModel);
          changed |= setDisplayPolicy(displayPolicy);
          mDisplayState = displayState;
-@@ -502,7 +555,7 @@ public class AutomaticBrightnessController {
+@@ -491,7 +545,7 @@ public class AutomaticBrightnessController {
          if (userInitiatedChange && enable) {
              prepareBrightnessAdjustmentSample();
          }
@@ -82,7 +109,7 @@ index 4fc03edafe054..4e192f6447bc2 100644
  
          boolean isBrightnessThrottled = mBrightnessClamperController.isThrottled();
          if (mIsBrightnessThrottled != isBrightnessThrottled) {
-@@ -511,7 +564,9 @@ public class AutomaticBrightnessController {
+@@ -500,7 +554,9 @@ public class AutomaticBrightnessController {
              changed = true;
          }
  
@@ -93,7 +120,7 @@ index 4fc03edafe054..4e192f6447bc2 100644
          if (changed) {
              updateAutoBrightness(false /*sendUpdate*/, userInitiatedChange);
          }
-@@ -519,6 +574,7 @@ public class AutomaticBrightnessController {
+@@ -508,6 +564,7 @@ public class AutomaticBrightnessController {
  
      public void stop() {
          setLightSensorEnabled(false);
@@ -101,7 +128,7 @@ index 4fc03edafe054..4e192f6447bc2 100644
      }
  
      public boolean hasUserDataPoints() {
-@@ -567,18 +623,24 @@ public class AutomaticBrightnessController {
+@@ -556,18 +613,24 @@ public class AutomaticBrightnessController {
      }
  
      private void handleSettingsChange(boolean autoBrightnessOneShot) {
@@ -136,7 +163,7 @@ index 4fc03edafe054..4e192f6447bc2 100644
      }
  
      private boolean setDisplayPolicy(int policy) {
-@@ -734,6 +796,7 @@ public class AutomaticBrightnessController {
+@@ -733,6 +796,7 @@ public class AutomaticBrightnessController {
          ipw.println("mAmbientBrightnessThresholdsIdle=" + mAmbientBrightnessThresholdsIdle);
          ipw.println("mScreenBrightnessThresholds=" + mScreenBrightnessThresholds);
          ipw.println("mScreenBrightnessThresholdsIdle=" + mScreenBrightnessThresholdsIdle);
@@ -144,7 +171,7 @@ index 4fc03edafe054..4e192f6447bc2 100644
      }
  
      public float[] getLastSensorValues() {
-@@ -758,14 +821,22 @@ public class AutomaticBrightnessController {
+@@ -757,14 +821,22 @@ public class AutomaticBrightnessController {
      }
  
      private boolean setLightSensorEnabled(boolean enable) {
@@ -169,7 +196,7 @@ index 4fc03edafe054..4e192f6447bc2 100644
                  return true;
              }
          } else if (mLightSensorEnabled) {
-@@ -785,12 +856,24 @@ public class AutomaticBrightnessController {
+@@ -784,12 +856,24 @@ public class AutomaticBrightnessController {
              mHandler.removeMessages(MSG_UPDATE_AMBIENT_LUX);
              unregisterForegroundAppUpdater();
              mSensorManager.unregisterListener(mLightSensorListener);
@@ -194,7 +221,7 @@ index 4fc03edafe054..4e192f6447bc2 100644
          mHandler.removeMessages(MSG_UPDATE_AMBIENT_LUX);
  
          if (mAmbientLightRingBuffer.size() == 0) {
-@@ -803,7 +886,8 @@ public class AutomaticBrightnessController {
+@@ -802,7 +886,8 @@ public class AutomaticBrightnessController {
  
      private void applyLightSensorMeasurement(long time, float lux) {
          mRecentLightSamples++;
@@ -204,7 +231,7 @@ index 4fc03edafe054..4e192f6447bc2 100644
          mAmbientLightRingBuffer.push(time, lux);
          // Remember this sample value.
          mLastObservedLux = lux;
-@@ -820,11 +904,18 @@ public class AutomaticBrightnessController {
+@@ -819,11 +904,18 @@ public class AutomaticBrightnessController {
              }
              mCurrentLightSensorRate = lightSensorRate;
              mSensorManager.unregisterListener(mLightSensorListener);
@@ -225,7 +252,7 @@ index 4fc03edafe054..4e192f6447bc2 100644
      private boolean setAutoBrightnessAdjustment(float adjustment) {
          return mCurrentBrightnessMapper.setAutoBrightnessAdjustment(adjustment);
      }
-@@ -838,7 +929,10 @@ public class AutomaticBrightnessController {
+@@ -837,7 +929,10 @@ public class AutomaticBrightnessController {
              lux = 0;
          }
          mAmbientLux = lux;
@@ -237,7 +264,7 @@ index 4fc03edafe054..4e192f6447bc2 100644
              mAmbientBrighteningThreshold =
                      mAmbientBrightnessThresholdsIdle.getBrighteningThreshold(lux);
              mAmbientDarkeningThreshold =
-@@ -947,6 +1041,7 @@ public class AutomaticBrightnessController {
+@@ -948,6 +1043,7 @@ public class AutomaticBrightnessController {
      }
  
      private void updateAmbientLux() {
@@ -245,7 +272,7 @@ index 4fc03edafe054..4e192f6447bc2 100644
          long time = mClock.getSensorEventScaleTime();
          mAmbientLightRingBuffer.prune(time - mAmbientLightHorizonLong);
          updateAmbientLux(time);
-@@ -1095,8 +1190,7 @@ public class AutomaticBrightnessController {
+@@ -1096,8 +1192,7 @@ public class AutomaticBrightnessController {
              mCallbacks.updateBrightness();
          }
          if (mAutoBrightnessOneShot && mLightSensorEnabled && !mOneShotBrightnessScheduled) {
@@ -256,10 +283,10 @@ index 4fc03edafe054..4e192f6447bc2 100644
      }
  
 diff --git a/services/core/java/com/android/server/display/BrightnessMappingStrategy.java b/services/core/java/com/android/server/display/BrightnessMappingStrategy.java
-index 0917ceae8debc..a9310f8bd553f 100644
+index 50f11f253a375..650894e538026 100644
 --- a/services/core/java/com/android/server/display/BrightnessMappingStrategy.java
 +++ b/services/core/java/com/android/server/display/BrightnessMappingStrategy.java
-@@ -143,7 +143,10 @@ public abstract class BrightnessMappingStrategy {
+@@ -145,7 +145,10 @@ public abstract class BrightnessMappingStrategy {
              builder.setShortTermModelLowerLuxMultiplier(SHORT_TERM_MODEL_THRESHOLD_RATIO);
              builder.setShortTermModelUpperLuxMultiplier(SHORT_TERM_MODEL_THRESHOLD_RATIO);
              return new PhysicalMappingStrategy(builder.build(), nitsRange, brightnessRange,
@@ -271,7 +298,7 @@ index 0917ceae8debc..a9310f8bd553f 100644
          } else if (isValidMapping(luxLevels, brightnessLevels)) {
              return new SimpleMappingStrategy(luxLevels, brightnessLevels,
                      autoBrightnessAdjustmentMaxGamma, shortTermModelTimeout, mode, preset);
-@@ -857,6 +860,10 @@ public abstract class BrightnessMappingStrategy {
+@@ -859,6 +862,10 @@ public abstract class BrightnessMappingStrategy {
          private boolean mBrightnessRangeAdjustmentApplied;
  
          private final float mMaxGamma;
@@ -282,7 +309,7 @@ index 0917ceae8debc..a9310f8bd553f 100644
          private float mAutoBrightnessAdjustment;
          private float mUserLux;
          private float mUserBrightness;
-@@ -880,6 +887,15 @@ public abstract class BrightnessMappingStrategy {
+@@ -884,6 +891,15 @@ public abstract class BrightnessMappingStrategy {
                  float[] brightness, float maxGamma,
                  @AutomaticBrightnessController.AutomaticBrightnessMode int mode, int preset,
                  @Nullable DisplayWhiteBalanceController displayWhiteBalanceController) {
@@ -298,7 +325,7 @@ index 0917ceae8debc..a9310f8bd553f 100644
  
              Preconditions.checkArgument(nits.length != 0 && brightness.length != 0,
                      "Nits and brightness arrays must not be empty!");
-@@ -894,6 +910,8 @@ public abstract class BrightnessMappingStrategy {
+@@ -898,6 +914,8 @@ public abstract class BrightnessMappingStrategy {
              mMode = mode;
              mPreset = preset;
              mMaxGamma = maxGamma;
@@ -307,7 +334,7 @@ index 0917ceae8debc..a9310f8bd553f 100644
              mAutoBrightnessAdjustment = 0;
              mUserLux = INVALID_LUX;
              mUserBrightness = PowerManager.BRIGHTNESS_INVALID_FLOAT;
-@@ -971,6 +989,9 @@ public abstract class BrightnessMappingStrategy {
+@@ -992,6 +1010,9 @@ public abstract class BrightnessMappingStrategy {
  
          @Override
          public boolean setAutoBrightnessAdjustment(float adjustment) {
@@ -317,7 +344,7 @@ index 0917ceae8debc..a9310f8bd553f 100644
              adjustment = MathUtils.constrain(adjustment, -1, 1);
              if (adjustment == mAutoBrightnessAdjustment) {
                  return false;
-@@ -1007,6 +1028,13 @@ public abstract class BrightnessMappingStrategy {
+@@ -1028,6 +1049,13 @@ public abstract class BrightnessMappingStrategy {
  
          @Override
          public void addUserDataPoint(float lux, float brightness) {
@@ -331,7 +358,7 @@ index 0917ceae8debc..a9310f8bd553f 100644
              float unadjustedBrightness = getUnadjustedBrightness(lux);
              if (mLoggingEnabled) {
                  Slog.d(TAG, "addUserDataPoint: (" + lux + "," + brightness + ")");
-@@ -1014,9 +1042,21 @@ public abstract class BrightnessMappingStrategy {
+@@ -1035,9 +1063,21 @@ public abstract class BrightnessMappingStrategy {
                          .logPoint("user data point", lux, brightness)
                          .logPoint("current brightness", lux, unadjustedBrightness);
              }
@@ -356,7 +383,7 @@ index 0917ceae8debc..a9310f8bd553f 100644
              if (mLoggingEnabled) {
                  Slog.d(TAG, "addUserDataPoint: " + mAutoBrightnessAdjustment + " => " +
                          adjustment);
-@@ -1044,6 +1084,11 @@ public abstract class BrightnessMappingStrategy {
+@@ -1065,6 +1105,11 @@ public abstract class BrightnessMappingStrategy {
                  }
                  mUserLux = INVALID_LUX;
                  mUserBrightness = PowerManager.BRIGHTNESS_INVALID_FLOAT;
@@ -368,7 +395,7 @@ index 0917ceae8debc..a9310f8bd553f 100644
                  computeSpline();
              }
          }
-@@ -1088,6 +1133,9 @@ public abstract class BrightnessMappingStrategy {
+@@ -1109,6 +1154,9 @@ public abstract class BrightnessMappingStrategy {
              pw.println("  mAutoBrightnessAdjustment=" + mAutoBrightnessAdjustment);
              pw.println("  mUserLux=" + mUserLux);
              pw.println("  mUserBrightness=" + mUserBrightness);
@@ -378,7 +405,7 @@ index 0917ceae8debc..a9310f8bd553f 100644
              pw.println("  mDefaultConfig=" + mDefaultConfig);
              pw.println("  mBrightnessRangeAdjustmentApplied=" + mBrightnessRangeAdjustmentApplied);
              pw.println("  shortTermModelTimeout=" + getShortTermModelTimeout());
-@@ -1239,8 +1287,13 @@ public abstract class BrightnessMappingStrategy {
+@@ -1260,8 +1308,13 @@ public abstract class BrightnessMappingStrategy {
          }
  
          private void computeNitsBrightnessSplines(float[] nits) {
@@ -394,7 +421,7 @@ index 0917ceae8debc..a9310f8bd553f 100644
          }
  
          private void computeSpline() {
-@@ -1251,8 +1304,10 @@ public abstract class BrightnessMappingStrategy {
+@@ -1272,8 +1325,10 @@ public abstract class BrightnessMappingStrategy {
              for (int i = 0; i < defaultBrightness.length; i++) {
                  defaultBrightness[i] = mAdjustedNitsToBrightnessSpline.interpolate(defaultNits[i]);
              }
@@ -407,7 +434,7 @@ index 0917ceae8debc..a9310f8bd553f 100644
              float[] lux = curve.first;
              float[] brightness = curve.second;
              float[] nits = new float[brightness.length];
-@@ -1262,6 +1317,54 @@ public abstract class BrightnessMappingStrategy {
+@@ -1283,6 +1338,54 @@ public abstract class BrightnessMappingStrategy {
              mBrightnessSpline = Spline.createSpline(lux, nits);
          }
  
@@ -463,10 +490,10 @@ index 0917ceae8debc..a9310f8bd553f 100644
              Pair<float[], float[]> curve = mConfig.getCurve();
              Spline spline = Spline.createSpline(curve.first, curve.second);
 diff --git a/services/core/java/com/android/server/display/DisplayDeviceConfig.java b/services/core/java/com/android/server/display/DisplayDeviceConfig.java
-index c49783e9cd9fd..3698a4ea07d42 100644
+index 78abd8271bab8..7f4c55228b799 100644
 --- a/services/core/java/com/android/server/display/DisplayDeviceConfig.java
 +++ b/services/core/java/com/android/server/display/DisplayDeviceConfig.java
-@@ -1145,6 +1145,10 @@ public class DisplayDeviceConfig {
+@@ -998,6 +998,10 @@ public class DisplayDeviceConfig {
          return mName;
      }
  
@@ -477,6 +504,196 @@ index c49783e9cd9fd..3698a4ea07d42 100644
      /**
       * Return the brightness mapping nits array.
       *
+diff --git a/services/core/java/com/android/server/display/DisplayPowerController.java b/services/core/java/com/android/server/display/DisplayPowerController.java
+index 2f4cda680d75c..af77ecdaa4d3c 100644
+--- a/services/core/java/com/android/server/display/DisplayPowerController.java
++++ b/services/core/java/com/android/server/display/DisplayPowerController.java
+@@ -443,6 +443,8 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+     // Animators.
+     private ObjectAnimator mColorFadeOffAnimator;
+     private DualRampAnimator<DisplayPowerState> mScreenBrightnessRampAnimator;
++    @Nullable
++    private OnyxBrightnessRampController mOnyxBrightnessRampController;
+ 
+     // Screen-off animation style, see Settings.System.SCREEN_OFF_ANIMATION.
+     // Must only be accessed on the handler thread.
+@@ -1174,6 +1176,10 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+         setAnimatorConfig(mAutomaticBrightnessController != null
+                 && mAutomaticBrightnessController.isInIdleMode());
+         mScreenBrightnessRampAnimator.setListener(mRampAnimatorListener);
++        if (mOnyxBrightnessRampController != null) {
++            mScreenBrightnessRampAnimator.setOnyxBrightnessRampController(
++                    mOnyxBrightnessRampController);
++        }
+ 
+         noteScreenState(mPowerState.getScreenState(), Display.STATE_REASON_DEFAULT_POLICY);
+         noteScreenBrightness(mPowerState.getScreenBrightness());
+@@ -1223,8 +1229,13 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+ 
+     private void setUpAutoBrightness(Context context, Handler handler) {
+         mUseSoftwareAutoBrightnessConfig = mDisplayDeviceConfig.isAutoBrightnessAvailable();
++        setUpOnyxBrightnessRamp(context);
+ 
+         if (!mUseSoftwareAutoBrightnessConfig || !mIsDisplayInternal) {
++            // Onyx sensor listeners must also stop when a reloaded display loses auto brightness.
++            if (mAutomaticBrightnessController != null) {
++                mAutomaticBrightnessController.stop();
++            }
+             mAutomaticBrightnessController = null;
+             mDisplayBrightnessController.resetAutoBrightness();
+             return;
+@@ -1279,6 +1290,9 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+         if (mAutomaticBrightnessController != null) {
+             userLux = mAutomaticBrightnessController.getUserLux();
+             userNits = mAutomaticBrightnessController.getUserNits();
++            // Onyx runtime listeners belong to this instance; preserve user state, then stop it.
++            mAutomaticBrightnessController.stop();
++            mAutomaticBrightnessController = null;
+         }
+ 
+         if (defaultModeBrightnessMapper != null) {
+@@ -1336,6 +1350,14 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+                     screenBrightnessThresholdsIdle, mContext, mHbmController,
+                     mBrightnessClamperController, mDisplayDeviceConfig.getAmbientHorizonShort(),
+                     mDisplayDeviceConfig.getAmbientHorizonLong(), userLux, userNits);
++            if (mOnyxBrightnessRampController != null) {
++                mOnyxBrightnessRampController.setBrightnessMapper(defaultModeBrightnessMapper);
++                final HighBrightnessModeData hbm =
++                        mDisplayDeviceConfig.getHighBrightnessModeData();
++                mAutomaticBrightnessController.setOnyxBrightnessSensorPolicy(
++                        OnyxBrightnessSensorPolicy.Config.stock(true,
++                                hbm == null ? 4475f : hbm.minimumLux));
++            }
+             mDisplayBrightnessController.setUpAutoBrightness(
+                     mAutomaticBrightnessController, mSensorManager, mDisplayDeviceConfig, mHandler,
+                     defaultModeBrightnessMapper, mIsEnabled, mLeadDisplayId);
+@@ -1343,6 +1365,25 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+                     new RingBuffer<>(BrightnessEvent.class, RINGBUFFER_MAX);
+         } else {
+             mUseSoftwareAutoBrightnessConfig = false;
++            // Onyx policy reload must clear the old automatic mapper when none replaces it.
++            mDisplayBrightnessController.resetAutoBrightness();
++        }
++    }
++
++    private void setUpOnyxBrightnessRamp(Context context) {
++        final float[] nits = mDisplayDeviceConfig.getNits();
++        final float[] brightness = mDisplayDeviceConfig.getBrightness();
++        final boolean enabled = mDisplayId == Display.DEFAULT_DISPLAY && mIsDisplayInternal
++                && context.getResources().getBoolean(R.bool.config_enableOnyxAutoBrightness)
++                && mDisplayDeviceConfig.isBrightnessMappingLinear()
++                && nits != null && nits.length >= 2
++                && brightness != null && brightness.length == nits.length;
++        final boolean wasEnabled = mOnyxBrightnessRampController != null;
++        mOnyxBrightnessRampController = enabled
++                ? new OnyxBrightnessRampController(mDisplayDeviceConfig) : null;
++        if (mScreenBrightnessRampAnimator != null && (enabled || wasEnabled)) {
++            mScreenBrightnessRampAnimator.setOnyxBrightnessRampController(
++                    mOnyxBrightnessRampController);
+         }
+     }
+ 
+@@ -1525,6 +1566,10 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+             initialize(readyToUpdateDisplayState() ? state : Display.STATE_UNKNOWN);
+         }
+ 
++        final boolean wasOnyxDozing = !mustInitialize
++                && (Display.isDozeState(mPowerState.getScreenState())
++                        || previousPolicy == POLICY_DOZE);
++
+         // Animate the screen state change unless already animating.
+         // The transition may be deferred, so after this point we will use the
+         // actual state instead of the desired one.
+@@ -1753,7 +1798,8 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+                     customAnimationRate = Math.max(customAnimationRate, rateForCustomDuration);
+                 }
+                 boolean skipAnimation = initialRampSkip || hasBrightnessBuckets
+-                        || !isDisplayContentVisible || brightnessIsTemporary;
++                        || !isDisplayContentVisible
++                        || (brightnessIsTemporary && mOnyxBrightnessRampController == null);
+                 final boolean isHdrOnlyChange = BrightnessSynchronizer.floatEquals(
+                         sdrAnimateValue, currentSdrBrightness);
+                 if (!skipAnimation && isHdrOnlyChange) {
+@@ -1765,6 +1811,22 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+                     // display configuration. For now just do the fast animation
+                     slowChange = false;
+                 }
++                if (mOnyxBrightnessRampController != null) {
++                    final boolean fastAuto = mAutomaticBrightnessController != null
++                            && mAutomaticBrightnessController.shouldUseOnyxFastRate(
++                                    currentSdrBrightness, sdrAnimateValue);
++                    mOnyxBrightnessRampController.setTransition(getOnyxBrightnessRampMode(
++                            mBrightnessReasonTemp, state, wasOnyxDozing,
++                            mPowerRequest.policy == DisplayPowerRequest.POLICY_BRIGHT
++                                    && (previousPolicy == DisplayPowerRequest.POLICY_DIM
++                                            || (mBrightnessReason.getModifier()
++                                                    & BrightnessReason.MODIFIER_DIMMED) != 0),
++                            brightnessIsTemporary, animateValue > sdrAnimateValue
++                                    || currentBrightness > currentSdrBrightness
++                                    || (mBrightnessReason.getModifier()
++                                            & BrightnessReason.MODIFIER_HDR) != 0,
++                            fastAuto || !slowChange), slowChange);
++                }
+                 if (skipAnimation) {
+                     animateScreenBrightness(animateValue, sdrAnimateValue,
+                             SCREEN_ANIMATION_RATE_MINIMUM);
+@@ -2374,6 +2436,41 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+                 mHbmController.getCurrentBrightnessMax());
+     }
+ 
++    @VisibleForTesting
++    static int getOnyxBrightnessRampMode(BrightnessReason reason, int state, boolean wasDozing,
++            boolean wasDimmed, boolean temporary, boolean hdr, boolean fastAuto) {
++        final int modifiers = reason.getModifier();
++        if (wasDimmed || (modifiers & BrightnessReason.MODIFIER_DIMMED) != 0) {
++            return OnyxBrightnessRampController.DIM;
++        }
++        if (Display.isDozeState(state)
++                || reason.getReason() == BrightnessReason.REASON_DOZE
++                || reason.getReason() == BrightnessReason.REASON_DOZE_DEFAULT
++                || reason.getReason() == BrightnessReason.REASON_DOZE_MANUAL) {
++            return OnyxBrightnessRampController.DOZE;
++        }
++        if (state == Display.STATE_ON && wasDozing && !hdr
++                && (modifiers & BrightnessReason.MODIFIER_HDR) == 0) {
++            return OnyxBrightnessRampController.DOZE_TO_ON;
++        }
++        if (temporary) {
++            return OnyxBrightnessRampController.TEMPORARY;
++        }
++        if (reason.getReason() == BrightnessReason.REASON_OVERRIDE) {
++            return OnyxBrightnessRampController.MANUAL;
++        }
++        if (hdr || (modifiers & BrightnessReason.MODIFIER_HDR) != 0) {
++            return OnyxBrightnessRampController.HDR;
++        }
++        if ((modifiers & BrightnessReason.MODIFIER_THROTTLED) != 0) {
++            return OnyxBrightnessRampController.THERMAL;
++        }
++        if (reason.getReason() == BrightnessReason.REASON_AUTOMATIC && !fastAuto) {
++            return OnyxBrightnessRampController.AUTO;
++        }
++        return OnyxBrightnessRampController.MANUAL;
++    }
++
+     private void animateScreenBrightness(float target, float sdrTarget, float rate) {
+         animateScreenBrightness(target, sdrTarget, rate, /* ignoreAnimationLimits = */false);
+     }
+@@ -2386,8 +2483,12 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+         }
+         float luxDelta = mAutomaticBrightnessController == null ? INVALID_LUX
+                 : mAutomaticBrightnessController.getLuxDelta();
+-        if (mScreenBrightnessRampAnimator.animateTo(target, sdrTarget, rate,
+-                ignoreAnimationLimits, luxDelta)) {
++        final boolean changed = mOnyxBrightnessRampController != null && ignoreAnimationLimits
++                ? mScreenBrightnessRampAnimator.animateToWithCustomRate(
++                        target, sdrTarget, rate, true, luxDelta)
++                : mScreenBrightnessRampAnimator.animateTo(
++                        target, sdrTarget, rate, ignoreAnimationLimits, luxDelta);
++        if (changed) {
+             Trace.traceCounter(Trace.TRACE_TAG_POWER, "TargetScreenBrightness", (int) target);
+ 
+             String propertyKey = "debug.tracing.screen_brightness";
 diff --git a/services/core/java/com/android/server/display/OnyxBrightnessRampController.java b/services/core/java/com/android/server/display/OnyxBrightnessRampController.java
 new file mode 100644
 index 0000000000000..1963d69c4269a
@@ -1747,10 +1964,10 @@ index 0000000000000..9f3d765625fb5
 +    }
 +}
 diff --git a/services/core/java/com/android/server/display/RampAnimator.java b/services/core/java/com/android/server/display/RampAnimator.java
-index 01ca06dcd3b99..31c36a8e05720 100644
+index d6653c2f1d1fb..0a0a4474c75a8 100644
 --- a/services/core/java/com/android/server/display/RampAnimator.java
 +++ b/services/core/java/com/android/server/display/RampAnimator.java
-@@ -69,6 +69,14 @@ class RampAnimator<T> {
+@@ -71,6 +71,14 @@ class RampAnimator<T> {
  
      private boolean mFirstTime = true;
  
@@ -1763,9 +1980,9 @@ index 01ca06dcd3b99..31c36a8e05720 100644
 +    private boolean mRebaseNativeBrightness;
 +
      RampAnimator(T object, FloatProperty<T> property) {
-         this(object, property, System::nanoTime);
+         this(object, property, System::nanoTime, ValueAnimator::getDurationScale);
      }
-@@ -101,6 +109,28 @@ class RampAnimator<T> {
+@@ -106,6 +114,28 @@ class RampAnimator<T> {
          mDarkeningRampGamma = darkeningRampGamma;
      }
  
@@ -1794,7 +2011,7 @@ index 01ca06dcd3b99..31c36a8e05720 100644
      /**
       * Sets the animation target and the rate of this ramp animator.
       * Animation rate will be set ignoring maxTime animation limits
-@@ -117,6 +147,33 @@ class RampAnimator<T> {
+@@ -122,6 +152,33 @@ class RampAnimator<T> {
       */
      boolean setAnimationTarget(float targetLinear, float rate, boolean ignoreAnimationLimits,
              float luxDelta) {
@@ -1828,7 +2045,7 @@ index 01ca06dcd3b99..31c36a8e05720 100644
          float maxIncreaseTimeSecs = 0;
          float maxDecreaseTimeSecs = 0;
          if (!ignoreAnimationLimits) {
-@@ -136,6 +193,10 @@ class RampAnimator<T> {
+@@ -141,9 +198,20 @@ class RampAnimator<T> {
  
      private boolean setAnimationTarget(float targetLinear, float rate,
              float maxIncreaseTimeSecs, float maxDecreaseTimeSecs) {
@@ -1836,24 +2053,21 @@ index 01ca06dcd3b99..31c36a8e05720 100644
 +            return setOnyxAnimationTarget(targetLinear, rate, maxIncreaseTimeSecs,
 +                    maxDecreaseTimeSecs);
 +        }
-         mCurrentRampGamma = targetLinear > BrightnessUtils.convertGammaToLinear(mCurrentValue)
-                 ? mBrighteningRampGamma : mDarkeningRampGamma;
-         final float target;
-@@ -147,6 +208,12 @@ class RampAnimator<T> {
-             mCurrentRampGamma = 1.0f;
-             target = BrightnessUtils.convertLinearToGamma(targetLinear);
-         }
+         updateCurrentRampGamma(targetLinear);
+         // Convert the target from the linear into the HLG space.
+         final float target = convertLinearToGammaSpace(targetLinear, mCurrentRampGamma);
 +        if (mRebaseNativeBrightness) {
++            // Use the exact linear value instead of its HLG round trip.
 +            mRebaseNativeBrightness = false;
-+            mCurrentValue = BrightnessUtils.convertLinearToGamma((float) Math.pow(
-+                    mOnyxAnimatedLinearValue, 1f / mCurrentRampGamma));
++            mCurrentValue = convertLinearToGammaSpace(mOnyxAnimatedLinearValue,
++                    mCurrentRampGamma);
 +            mAnimatedValue = mCurrentValue;
 +        }
  
          // Immediately jump to the target the first time.
          if (mFirstTime || rate <= 0 || mCurrentValue == 0) {
-@@ -200,6 +267,39 @@ class RampAnimator<T> {
-         return changed;
+@@ -232,6 +300,39 @@ class RampAnimator<T> {
+         return Math.abs(targetHlgValue - mCurrentValue) / (durationMillis / 1000f);
      }
  
 +    private boolean setOnyxAnimationTarget(float targetLinear, float rate,
@@ -1892,10 +2106,10 @@ index 01ca06dcd3b99..31c36a8e05720 100644
      /**
       * Returns true if the animation is running.
       */
-@@ -232,6 +332,30 @@ class RampAnimator<T> {
+@@ -260,6 +361,30 @@ class RampAnimator<T> {
          // we keep the animated value around to allow for fractional increments
          // towards the target.
-         final float scale = ValueAnimator.getDurationScale();
+         final float scale = mAnimationScaleProvider.getDurationScale();
 +        if (mOnyxState != null && !mUseNativeRate) {
 +            // The vendor equations describe linear brightness rates. Applying them to HLG
 +            // would change both the curve and the effective duration.
@@ -1923,7 +2137,7 @@ index 01ca06dcd3b99..31c36a8e05720 100644
          if (scale == 0) {
              // Animation off.
              mAnimatedValue = mTargetHlgValue;
-@@ -279,6 +403,13 @@ class RampAnimator<T> {
+@@ -341,6 +466,13 @@ class RampAnimator<T> {
              mSecond = new RampAnimator<>(object, secondProperty);
          }
  
@@ -1937,7 +2151,7 @@ index 01ca06dcd3b99..31c36a8e05720 100644
          /**
           * Sets the maximum time that a brightness animation can take.
           */
-@@ -318,10 +449,23 @@ class RampAnimator<T> {
+@@ -380,10 +512,23 @@ class RampAnimator<T> {
           */
          public boolean animateTo(float linearFirstTarget, float linearSecondTarget, float rate,
                  boolean ignoreAnimationLimits, float luxDelta) {
@@ -1964,19 +2178,18 @@ index 01ca06dcd3b99..31c36a8e05720 100644
  
              if (shouldBeAnimating != mAwaitingCallback) {
 diff --git a/services/tests/displayservicetests/src/com/android/server/display/BrightnessMappingStrategyTest.java b/services/tests/displayservicetests/src/com/android/server/display/BrightnessMappingStrategyTest.java
-index f3cd0c960fca9..547282247da6d 100644
+index daf4bef55d4d2..9a277a5b16d1a 100644
 --- a/services/tests/displayservicetests/src/com/android/server/display/BrightnessMappingStrategyTest.java
 +++ b/services/tests/displayservicetests/src/com/android/server/display/BrightnessMappingStrategyTest.java
-@@ -42,6 +42,8 @@ import androidx.test.filters.SmallTest;
- import androidx.test.platform.app.InstrumentationRegistry;
- import androidx.test.runner.AndroidJUnit4;
+@@ -49,6 +49,7 @@ import androidx.test.runner.AndroidJUnit4;
  
+ import com.android.server.LocalServices;
+ import com.android.server.display.color.ColorDisplayService.ColorDisplayServiceInternal;
 +import com.android.server.display.whitebalance.DisplayWhiteBalanceController;
-+
+ 
  import org.junit.Before;
  import org.junit.Rule;
- import org.junit.Test;
-@@ -156,6 +158,52 @@ public class BrightnessMappingStrategyTest {
+@@ -164,6 +165,52 @@ public class BrightnessMappingStrategyTest {
  
      private static final float TOLERANCE = 0.0001f;
  
@@ -2029,7 +2242,7 @@ index f3cd0c960fca9..547282247da6d 100644
      @Rule
      public final TestableContext mContext = new TestableContext(
              InstrumentationRegistry.getInstrumentation().getContext());
-@@ -289,6 +337,332 @@ public class BrightnessMappingStrategyTest {
+@@ -300,6 +347,332 @@ public class BrightnessMappingStrategyTest {
                  strategy.getBrightness(LUX_LEVELS[n - 1]), 0.0001f /*tolerance*/);
      }
  
@@ -2363,10 +2576,10 @@ index f3cd0c960fca9..547282247da6d 100644
      public void testPhysicalStrategyRecalculateSplines() {
          setUpResources();
 diff --git a/services/tests/displayservicetests/src/com/android/server/display/DisplayDeviceConfigTest.java b/services/tests/displayservicetests/src/com/android/server/display/DisplayDeviceConfigTest.java
-index 68fd0249a2d03..98ec0f5815a70 100644
+index 656ff09631757..b55394c3d265b 100644
 --- a/services/tests/displayservicetests/src/com/android/server/display/DisplayDeviceConfigTest.java
 +++ b/services/tests/displayservicetests/src/com/android/server/display/DisplayDeviceConfigTest.java
-@@ -279,6 +279,23 @@ public final class DisplayDeviceConfigTest {
+@@ -287,6 +287,23 @@ public final class DisplayDeviceConfigTest {
          assertEquals(1000, mDisplayDeviceConfig.getIdleStylusTimeoutMillis());
      }
  
@@ -2391,7 +2604,7 @@ index 68fd0249a2d03..98ec0f5815a70 100644
      public void testPowerThrottlingConfigFromDisplayConfig() throws IOException {
          setupDisplayDeviceConfigFromDisplayConfigFile();
 diff --git a/services/tests/displayservicetests/src/com/android/server/display/DisplayPowerControllerTest.java b/services/tests/displayservicetests/src/com/android/server/display/DisplayPowerControllerTest.java
-index 5fedec9c56a92..05b286c651a86 100644
+index df766fde63637..6dcdd29854dd9 100644
 --- a/services/tests/displayservicetests/src/com/android/server/display/DisplayPowerControllerTest.java
 +++ b/services/tests/displayservicetests/src/com/android/server/display/DisplayPowerControllerTest.java
 @@ -228,6 +228,8 @@ public final class DisplayPowerControllerTest {
@@ -2538,10 +2751,10 @@ index 5fedec9c56a92..05b286c651a86 100644
          when(mHolder.displayPowerState.getScreenState()).thenReturn(Display.STATE_ON);
 diff --git a/services/tests/displayservicetests/src/com/android/server/display/OnyxAutomaticBrightnessControllerTest.java b/services/tests/displayservicetests/src/com/android/server/display/OnyxAutomaticBrightnessControllerTest.java
 new file mode 100644
-index 0000000000000..1bf065ce44efc
+index 0000000000000..8ee7feec0bb06
 --- /dev/null
 +++ b/services/tests/displayservicetests/src/com/android/server/display/OnyxAutomaticBrightnessControllerTest.java
-@@ -0,0 +1,237 @@
+@@ -0,0 +1,242 @@
 +/*
 + * Copyright (C) 2026 The Android Open Source Project
 + *
@@ -2593,8 +2806,9 @@ index 0000000000000..1bf065ce44efc
 +import androidx.test.filters.SmallTest;
 +
 +import com.android.server.display.brightness.clamper.BrightnessClamperController;
++import com.android.server.display.config.AutoBrightnessConfigData;
++import com.android.server.display.config.DisplayConfigSourceReason;
 +import com.android.server.display.config.HysteresisLevels;
-+import com.android.server.display.feature.DisplayManagerFlags;
 +
 +import org.junit.After;
 +import org.junit.Before;
@@ -2615,9 +2829,8 @@ index 0000000000000..1bf065ce44efc
 +    @Mock private BrightnessMappingStrategy mMapper;
 +    @Mock private HysteresisLevels mAmbientThresholds;
 +    @Mock private HysteresisLevels mScreenThresholds;
-+    @Mock private BrightnessRangeController mRange;
++    @Mock private HighBrightnessModeController mHbmController;
 +    @Mock private BrightnessClamperController mClamper;
-+    @Mock private DisplayManagerFlags mFlags;
 +    @Mock private Handler mBackgroundHandler;
 +
 +    private final TestClock mClock = new TestClock();
@@ -2632,7 +2845,7 @@ index 0000000000000..1bf065ce44efc
 +        when(mMapper.getBrightness(anyFloat(), isNull(), anyInt())).thenReturn(.5f);
 +        when(mMapper.convertToNits(anyFloat())).thenAnswer(invocation ->
 +                ((Float) invocation.getArgument(0)) * 1000);
-+        when(mRange.getCurrentBrightnessMax()).thenReturn(1f);
++        when(mHbmController.getCurrentBrightnessMax()).thenReturn(1f);
 +        when(mClamper.getMaxBrightness()).thenReturn(1f);
 +        when(mScreenThresholds.getBrighteningThreshold(anyFloat())).thenReturn(.6f);
 +        when(mScreenThresholds.getDarkeningThreshold(anyFloat())).thenReturn(.4f);
@@ -2646,12 +2859,17 @@ index 0000000000000..1bf065ce44efc
 +                    @Override
 +                    public Handler getBackgroundThreadHandler() { return mBackgroundHandler; }
 +                };
++        DisplayConfigSourceReason reason = new DisplayConfigSourceReason(
++                DisplayConfigSourceReason.SOURCE_UNKNOWN, DisplayConfigSourceReason.REASON_NONE);
++        AutoBrightnessConfigData brightnessConfig = new AutoBrightnessConfigData(
++                new AutoBrightnessConfigData.LightDebounces(1000, reason, 1000, reason,
++                        1000, reason, 1000, reason),
++                new AutoBrightnessConfigData.RampGammas(Float.NaN, reason, Float.NaN, reason));
 +        mController = new AutomaticBrightnessController(injector, () -> { }, looper.getLooper(),
-+                mSensorManager, mMainSensor, mappers, 0, 0, 1, 1, 200, 200, 1000, 1000,
-+                1000, 1000, true, mAmbientThresholds, mScreenThresholds, mAmbientThresholds,
-+                mScreenThresholds, mContext, mRange, mClamper, 1000, 1500,
-+                BrightnessMappingStrategy.INVALID_LUX, BrightnessMappingStrategy.INVALID_NITS,
-+                mFlags);
++                mSensorManager, mMainSensor, mappers, 0, 0, 1, 1, 200, 200,
++                brightnessConfig, true, mAmbientThresholds, mScreenThresholds, mAmbientThresholds,
++                mScreenThresholds, mContext, mHbmController, mClamper, 1000, 1500,
++                BrightnessMappingStrategy.INVALID_LUX, BrightnessMappingStrategy.INVALID_NITS);
 +        mController.setOnyxBrightnessSensorPolicy(OnyxBrightnessSensorPolicy.Config.stock(true,
 +                4475));
 +    }
@@ -4191,10 +4409,10 @@ index 0000000000000..7e51bd30248ed
 +    }
 +}
 diff --git a/services/tests/displayservicetests/src/com/android/server/display/RampAnimatorTest.java b/services/tests/displayservicetests/src/com/android/server/display/RampAnimatorTest.java
-index 4c38b2317727b..4aea74a676498 100644
+index c0ffe50eb5b6a..1e33e2a9643f9 100644
 --- a/services/tests/displayservicetests/src/com/android/server/display/RampAnimatorTest.java
 +++ b/services/tests/displayservicetests/src/com/android/server/display/RampAnimatorTest.java
-@@ -17,12 +17,16 @@
+@@ -17,6 +17,8 @@
  package com.android.server.display;
  
  import static org.junit.Assert.assertEquals;
@@ -4203,16 +4421,8 @@ index 4c38b2317727b..4aea74a676498 100644
  
  import android.util.FloatProperty;
  import android.util.Spline;
- 
- import androidx.test.filters.SmallTest;
- 
-+import com.android.internal.display.BrightnessUtils;
-+
- import org.junit.Before;
- import org.junit.Test;
- 
-@@ -203,6 +207,191 @@ public class RampAnimatorTest {
-         assertEquals(0.30068484f, mTestObject.mValue, 0.000001f);
+@@ -285,6 +287,191 @@ public class RampAnimatorTest {
+         return Math.abs(end - start) / (durationMillis / 1000f);
      }
  
 +    private OnyxBrightnessRampController enableOnyxRamp() {
@@ -4392,7 +4602,7 @@ index 4c38b2317727b..4aea74a676498 100644
 +
 +    @Test
 +    public void testOnyxUsesAbsoluteFrameDeltaLikeStock() {
-+        mRampAnimator = new RampAnimator<>(mTestObject, mTestProperty, () -> 50_000_000L);
++        mRampAnimator = new RampAnimator<>(mTestObject, mTestProperty, () -> 50_000_000L, () -> 1.0f);
 +        enableOnyxRamp();
 +        mRampAnimator.setAnimationTarget(0.01f, 0f, false, 0f);
 +        mRampAnimator.setAnimationTarget(0.5f, 0.2f, false, 0f);
@@ -4403,220 +4613,3 @@ index 4c38b2317727b..4aea74a676498 100644
      private static class TestObject {
          private float mValue;
      }
-diff --git a/core/res/res/values/config.xml b/core/res/res/values/config.xml
-index 5164347075a73..ed6818ecc3644 100644
---- a/core/res/res/values/config.xml
-+++ b/core/res/res/values/config.xml
-@@ -503,6 +503,9 @@
-          Software implementation will be used if config_hardware_auto_brightness_available is not set -->
-     <bool name="config_automatic_brightness_available">false</bool>
- 
-+    <!-- Opt in to the Onyx stock sensor, mapping and transition policy. -->
-+    <bool name="config_enableOnyxAutoBrightness">false</bool>
-+
-     <!-- Flag indicating whether we should enable the adaptive sleep.-->
-     <bool name="config_adaptive_sleep_available">false</bool>
- 
-diff --git a/core/res/res/values/symbols.xml b/core/res/res/values/symbols.xml
-index b06b74b438701..99ef80f5c65f0 100644
---- a/core/res/res/values/symbols.xml
-+++ b/core/res/res/values/symbols.xml
-@@ -2132,6 +2132,7 @@
-   <java-symbol type="bool" name="config_camera_autorotate"/>
-   <java-symbol type="bool" name="config_animateScreenLights" />
-   <java-symbol type="bool" name="config_automatic_brightness_available" />
-+  <java-symbol type="bool" name="config_enableOnyxAutoBrightness" />
-   <java-symbol type="bool" name="config_smart_battery_available" />
-   <java-symbol type="bool" name="config_autoBrightnessResetAmbientLuxAfterWarmUp" />
-   <java-symbol type="bool" name="config_notificationHeaderClickableForExpand" />
-diff --git a/services/core/java/com/android/server/display/DisplayPowerController.java b/services/core/java/com/android/server/display/DisplayPowerController.java
-index 21310c223bfb2..d03dbe33f46eb 100644
---- a/services/core/java/com/android/server/display/DisplayPowerController.java
-+++ b/services/core/java/com/android/server/display/DisplayPowerController.java
-@@ -443,6 +443,8 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
-     // Animators.
-     private ObjectAnimator mColorFadeOffAnimator;
-     private DualRampAnimator<DisplayPowerState> mScreenBrightnessRampAnimator;
-+    @Nullable
-+    private OnyxBrightnessRampController mOnyxBrightnessRampController;
- 
-     // Screen-off animation style, see Settings.System.SCREEN_OFF_ANIMATION.
-     // Must only be accessed on the handler thread.
-@@ -1109,6 +1111,10 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
-         setAnimatorConfig(mAutomaticBrightnessController != null
-                 && mAutomaticBrightnessController.isInIdleMode());
-         mScreenBrightnessRampAnimator.setListener(mRampAnimatorListener);
-+        if (mOnyxBrightnessRampController != null) {
-+            mScreenBrightnessRampAnimator.setOnyxBrightnessRampController(
-+                    mOnyxBrightnessRampController);
-+        }
- 
-         noteScreenState(mPowerState.getScreenState(), Display.STATE_REASON_DEFAULT_POLICY);
-         noteScreenBrightness(mPowerState.getScreenBrightness());
-@@ -1158,9 +1164,14 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
- 
-     private void setUpAutoBrightness(Context context, Handler handler) {
-         mUseSoftwareAutoBrightnessConfig = mDisplayDeviceConfig.isAutoBrightnessAvailable();
-+        setUpOnyxBrightnessRamp(context);
- 
-         if (!mUseSoftwareAutoBrightnessConfig || (Flags.changeDefaultDisplayLidClosed()
-                 && !mIsDisplayInternal)) {
-+            // Onyx sensor listeners must also stop when a reloaded display loses auto brightness.
-+            if (mAutomaticBrightnessController != null) {
-+                mAutomaticBrightnessController.stop();
-+            }
-             mAutomaticBrightnessController = null;
-             mDisplayBrightnessController.resetAutoBrightness();
-             return;
-@@ -1215,6 +1226,9 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
-         if (mAutomaticBrightnessController != null) {
-             userLux = mAutomaticBrightnessController.getUserLux();
-             userNits = mAutomaticBrightnessController.getUserNits();
-+            // Onyx runtime listeners belong to this instance; preserve user state, then stop it.
-+            mAutomaticBrightnessController.stop();
-+            mAutomaticBrightnessController = null;
-         }
- 
-         if (defaultModeBrightnessMapper != null) {
-@@ -1277,6 +1291,14 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
-                     screenBrightnessThresholdsIdle, mContext, mBrightnessRangeController,
-                     mBrightnessClamperController, mDisplayDeviceConfig.getAmbientHorizonShort(),
-                     mDisplayDeviceConfig.getAmbientHorizonLong(), userLux, userNits, mFlags);
-+            if (mOnyxBrightnessRampController != null) {
-+                mOnyxBrightnessRampController.setBrightnessMapper(defaultModeBrightnessMapper);
-+                final HighBrightnessModeData hbm =
-+                        mDisplayDeviceConfig.getHighBrightnessModeData();
-+                mAutomaticBrightnessController.setOnyxBrightnessSensorPolicy(
-+                        OnyxBrightnessSensorPolicy.Config.stock(true,
-+                                hbm == null ? 4475f : hbm.minimumLux));
-+            }
-             mDisplayBrightnessController.setUpAutoBrightness(
-                     mAutomaticBrightnessController, mSensorManager, mDisplayDeviceConfig, mHandler,
-                     defaultModeBrightnessMapper, mIsEnabled, mLeadDisplayId);
-@@ -1284,6 +1306,25 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
-                     new RingBuffer<>(BrightnessEvent.class, RINGBUFFER_MAX);
-         } else {
-             mUseSoftwareAutoBrightnessConfig = false;
-+            // Onyx policy reload must clear the old automatic mapper when none replaces it.
-+            mDisplayBrightnessController.resetAutoBrightness();
-+        }
-+    }
-+
-+    private void setUpOnyxBrightnessRamp(Context context) {
-+        final float[] nits = mDisplayDeviceConfig.getNits();
-+        final float[] brightness = mDisplayDeviceConfig.getBrightness();
-+        final boolean enabled = mDisplayId == Display.DEFAULT_DISPLAY && mIsDisplayInternal
-+                && context.getResources().getBoolean(R.bool.config_enableOnyxAutoBrightness)
-+                && mDisplayDeviceConfig.isBrightnessMappingLinear()
-+                && nits != null && nits.length >= 2
-+                && brightness != null && brightness.length == nits.length;
-+        final boolean wasEnabled = mOnyxBrightnessRampController != null;
-+        mOnyxBrightnessRampController = enabled
-+                ? new OnyxBrightnessRampController(mDisplayDeviceConfig) : null;
-+        if (mScreenBrightnessRampAnimator != null && (enabled || wasEnabled)) {
-+            mScreenBrightnessRampAnimator.setOnyxBrightnessRampController(
-+                    mOnyxBrightnessRampController);
-         }
-     }
- 
-@@ -1478,6 +1519,10 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
-             initialize(readyToUpdateDisplayState() ? state : Display.STATE_UNKNOWN);
-         }
- 
-+        final boolean wasOnyxDozing = !mustInitialize
-+                && (Display.isDozeState(mPowerState.getScreenState())
-+                        || previousPolicy == POLICY_DOZE);
-+
-         // Animate the screen state change unless already animating.
-         // The transition may be deferred, so after this point we will use the
-         // actual state instead of the desired one.
-@@ -1689,7 +1734,8 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
-                     && (animateValue != currentBrightness
-                     || sdrAnimateValue != currentSdrBrightness)) {
-                 boolean skipAnimation = initialRampSkip || hasBrightnessBuckets
--                        || !isDisplayContentVisible || brightnessIsTemporary;
-+                        || !isDisplayContentVisible
-+                        || (brightnessIsTemporary && mOnyxBrightnessRampController == null);
-                 final boolean isHdrOnlyChange = BrightnessSynchronizer.floatEquals(
-                         sdrAnimateValue, currentSdrBrightness);
-                 if (mFlags.isFastHdrTransitionsEnabled() && !skipAnimation && isHdrOnlyChange) {
-@@ -1701,6 +1747,22 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
-                     // display configuration. For now just do the fast animation
-                     slowChange = false;
-                 }
-+                if (mOnyxBrightnessRampController != null) {
-+                    final boolean fastAuto = mAutomaticBrightnessController != null
-+                            && mAutomaticBrightnessController.shouldUseOnyxFastRate(
-+                                    currentSdrBrightness, sdrAnimateValue);
-+                    mOnyxBrightnessRampController.setTransition(getOnyxBrightnessRampMode(
-+                            mBrightnessReasonTemp, state, wasOnyxDozing,
-+                            mPowerRequest.policy == DisplayPowerRequest.POLICY_BRIGHT
-+                                    && (previousPolicy == DisplayPowerRequest.POLICY_DIM
-+                                            || (mBrightnessReason.getModifier()
-+                                                    & BrightnessReason.MODIFIER_DIMMED) != 0),
-+                            brightnessIsTemporary, animateValue > sdrAnimateValue
-+                                    || currentBrightness > currentSdrBrightness
-+                                    || (mBrightnessReason.getModifier()
-+                                            & BrightnessReason.MODIFIER_HDR) != 0,
-+                            fastAuto || !slowChange), slowChange);
-+                }
-                 if (skipAnimation) {
-                     animateScreenBrightness(animateValue, sdrAnimateValue,
-                             SCREEN_ANIMATION_RATE_MINIMUM);
-@@ -2301,6 +2363,41 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
-                 mBrightnessRangeController.getCurrentBrightnessMax());
-     }
- 
-+    @VisibleForTesting
-+    static int getOnyxBrightnessRampMode(BrightnessReason reason, int state, boolean wasDozing,
-+            boolean wasDimmed, boolean temporary, boolean hdr, boolean fastAuto) {
-+        final int modifiers = reason.getModifier();
-+        if (wasDimmed || (modifiers & BrightnessReason.MODIFIER_DIMMED) != 0) {
-+            return OnyxBrightnessRampController.DIM;
-+        }
-+        if (Display.isDozeState(state)
-+                || reason.getReason() == BrightnessReason.REASON_DOZE
-+                || reason.getReason() == BrightnessReason.REASON_DOZE_DEFAULT
-+                || reason.getReason() == BrightnessReason.REASON_DOZE_MANUAL) {
-+            return OnyxBrightnessRampController.DOZE;
-+        }
-+        if (state == Display.STATE_ON && wasDozing && !hdr
-+                && (modifiers & BrightnessReason.MODIFIER_HDR) == 0) {
-+            return OnyxBrightnessRampController.DOZE_TO_ON;
-+        }
-+        if (temporary) {
-+            return OnyxBrightnessRampController.TEMPORARY;
-+        }
-+        if (reason.getReason() == BrightnessReason.REASON_OVERRIDE) {
-+            return OnyxBrightnessRampController.MANUAL;
-+        }
-+        if (hdr || (modifiers & BrightnessReason.MODIFIER_HDR) != 0) {
-+            return OnyxBrightnessRampController.HDR;
-+        }
-+        if ((modifiers & BrightnessReason.MODIFIER_THROTTLED) != 0) {
-+            return OnyxBrightnessRampController.THERMAL;
-+        }
-+        if (reason.getReason() == BrightnessReason.REASON_AUTOMATIC && !fastAuto) {
-+            return OnyxBrightnessRampController.AUTO;
-+        }
-+        return OnyxBrightnessRampController.MANUAL;
-+    }
-+
-     private void animateScreenBrightness(float target, float sdrTarget, float rate) {
-         animateScreenBrightness(target, sdrTarget, rate, /* ignoreAnimationLimits = */false);
-     }
-@@ -2313,8 +2410,12 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
-         }
-         float luxDelta = mAutomaticBrightnessController == null ? INVALID_LUX
-                 : mAutomaticBrightnessController.getLuxDelta();
--        if (mScreenBrightnessRampAnimator.animateTo(target, sdrTarget, rate,
--                ignoreAnimationLimits, luxDelta)) {
-+        final boolean changed = mOnyxBrightnessRampController != null && ignoreAnimationLimits
-+                ? mScreenBrightnessRampAnimator.animateToWithCustomRate(
-+                        target, sdrTarget, rate, true, luxDelta)
-+                : mScreenBrightnessRampAnimator.animateTo(
-+                        target, sdrTarget, rate, ignoreAnimationLimits, luxDelta);
-+        if (changed) {
-             Trace.traceCounter(Trace.TRACE_TAG_POWER, "TargetScreenBrightness", (int) target);
- 
-             String propertyKey = "debug.tracing.screen_brightness";
