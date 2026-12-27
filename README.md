@@ -38,6 +38,13 @@ onto QPR2, so conflicts were resolved as 3-way merges. Notable adaptations:
   is not mistaken for `etc/firmware`.
 - `packages_apps_Dialer/0001`: shows the AOSP dialer's record button in every country. Upstream
   hides it unless the current network's country is on a built-in allow list.
+- `packages_apps_Dialer/0002`: automatic call recording, ported from crDroid's dialer. Evolution X uses
+  Lineage's dialer, which never had it. Off by default; Dialer settings > Sounds and vibration turns it on.
+- `packages_apps_Dialer/0003`: recording quality (AMR-WB, AAC or WAV), optional stereo with one side of the
+  call per channel, and a list of all recordings by date.
+- `device_xiaomi_onyx/0036`: leaves out Basic Call Recorder, which Evolution X adds by default through
+  `vendor/lineage/config/telephony.mk`. `scripts/vendor_extras/0001` deletes the prebuilt after every
+  sync, and `ci/verify-images.sh` refuses a build that still contains it.
 - `frameworks_base/0023`: QPR2 draws the lock screen with new Compose code that ignored the
   earlier fix, so Now Playing went back under the fingerprint sensor and was cut off. It also ignored
   `keyguard_indication_margin_bottom`, so the charging message was drawn below the sensor.
@@ -498,9 +505,9 @@ references them unconditionally and both a bare `include` and a bare
 `PRODUCT_PACKAGES` entry hard-fail when absent: `packages/apps/NotGameTurbo`
 (`BoardConfig.mk:285`) and `packages/apps/LunarisDolby` (`device.mk:175`).
 
-The old `drop-crdroid-bcr` patch is obsolete on the 17.0 device tree: current
-Onyx sources no longer inherit `vendor/bcr/bcr.mk`, so there is nothing to
-remove.
+The old `drop-crdroid-bcr` patch is obsolete: `vendor/bcr` is not synced, so the
+device tree's optional include does nothing. Evolution X brings its own copy in
+`vendor/extras/bcr`, which `device_xiaomi_onyx/0036` leaves out.
 
 GApps come from Evolution X now — one variable,
 `WITH_GMS := true` in `vendor/extra`, which makes

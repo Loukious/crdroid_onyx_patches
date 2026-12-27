@@ -1,0 +1,2222 @@
+Add recording quality, separate voices and a list of recordings with a player.
+
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -155,6 +155,12 @@
+             android:theme="@style/DialtactsTheme" />
+ 
+         <activity
++            android:name="com.android.dialer.callrecord.CallRecordingsActivity"
++            android:exported="false"
++            android:label="@string/call_recordings_title"
++            android:theme="@style/DialtactsTheme" />
++
++        <activity
+             android:name="com.android.dialer.app.AccountSelectionActivity"
+             android:exported="false"
+             android:theme="@style/TransparentTheme" />
+--- a/java/com/android/dialer/app/res/values/cr_strings.xml
++++ b/java/com/android/dialer/app/res/values/cr_strings.xml
+@@ -19,4 +19,48 @@
+     <!-- Call recording -->
+     <string name="call_recording_autostart_key" translatable="false">call_recording_autostart</string>
+     <string name="call_recording_autostart_title">Record calls automatically</string>
++    <string name="call_recording_quality_key" translatable="false">call_recording_quality</string>
++    <string name="call_recording_quality_title">Recording quality</string>
++    <string name="call_recording_quality_small">Small (AMR-WB, mono)</string>
++    <string name="call_recording_quality_high">High (AAC, 48 kHz)</string>
++    <string name="call_recording_quality_lossless">Lossless (WAV, large files)</string>
++    <string name="call_recording_separate_voices_key" translatable="false">call_recording_separate_voices</string>
++    <string name="call_recording_separate_voices_title">Separate voices</string>
++    <string name="call_recording_separate_voices_summary">Record in stereo, with you on one side and the other person on the other</string>
++    <string name="call_recording_separate_voices_unavailable">Not available with the small quality</string>
++
++    <!-- List of recordings -->
++    <string name="call_recordings_key" translatable="false">call_recordings</string>
++    <string name="call_recordings_title">Call recordings</string>
++    <string name="call_recordings_empty">No call recordings</string>
++    <string name="call_recordings_options">Recording options</string>
++    <string name="call_recordings_open_with">Open with\u2026</string>
++    <string name="call_recordings_share">Share</string>
++    <string name="call_recordings_play">Play</string>
++    <string name="call_recordings_pause">Pause</string>
++    <string name="call_recordings_close_player">Close player</string>
++    <string name="call_recordings_position">Playback position</string>
++    <string name="call_recordings_play_failed">Couldn\u2019t play the recording</string>
++    <plurals name="call_recordings_selected">
++        <item quantity="one">%d selected</item>
++        <item quantity="other">%d selected</item>
++    </plurals>
++    <plurals name="call_recordings_delete_title">
++        <item quantity="one">Delete this recording?</item>
++        <item quantity="other">Delete %d recordings?</item>
++    </plurals>
++    <plurals name="call_recordings_delete_failed">
++        <item quantity="one">Couldn\u2019t delete the recording</item>
++        <item quantity="other">Couldn\u2019t delete %d recordings</item>
++    </plurals>
++    <string-array name="call_recording_quality_entries">
++        <item>@string/call_recording_quality_small</item>
++        <item>@string/call_recording_quality_high</item>
++        <item>@string/call_recording_quality_lossless</item>
++    </string-array>
++    <string-array name="call_recording_quality_values" translatable="false">
++        <item>0</item>
++        <item>1</item>
++        <item>2</item>
++    </string-array>
+ </resources>
+--- a/java/com/android/dialer/app/res/xml/sound_settings.xml
++++ b/java/com/android/dialer/app/res/xml/sound_settings.xml
+@@ -83,12 +83,12 @@
+         app:iconSpaceReserved="false">
+ 
+         <ListPreference
+-            android:defaultValue="0"
+-            android:entries="@array/call_recording_encoder_entries"
+-            android:entryValues="@array/call_recording_encoder_values"
+-            android:key="@string/call_recording_format_key"
++            android:defaultValue="@string/call_recording_default_quality_value"
++            android:entries="@array/call_recording_quality_entries"
++            android:entryValues="@array/call_recording_quality_values"
++            android:key="@string/call_recording_quality_key"
+             android:summary="%s"
+-            android:title="@string/call_recording_format"
++            android:title="@string/call_recording_quality_title"
+             app:iconSpaceReserved="false" />
+ 
+         <SwitchPreferenceCompat
+@@ -96,6 +96,16 @@
+             android:key="@string/call_recording_autostart_key"
+             android:title="@string/call_recording_autostart_title" />
+ 
++        <SwitchPreferenceCompat
++            android:defaultValue="false"
++            android:key="@string/call_recording_separate_voices_key"
++            android:title="@string/call_recording_separate_voices_title" />
++
++        <Preference
++            android:key="@string/call_recordings_key"
++            android:title="@string/call_recordings_title"
++            app:iconSpaceReserved="false" />
++
+     </PreferenceCategory>
+ 
+ </PreferenceScreen>
+--- a/java/com/android/dialer/app/settings/SoundSettingsFragment.java
++++ b/java/com/android/dialer/app/settings/SoundSettingsFragment.java
+@@ -47,6 +47,7 @@
+ import androidx.preference.SwitchPreferenceCompat;
+ 
+ import com.android.dialer.R;
++import com.android.dialer.callrecord.CallRecordingsActivity;
+ import com.android.dialer.callrecord.impl.CallRecorderService;
+ import com.android.dialer.util.SettingsUtil;
+ 
+@@ -96,6 +97,8 @@
+   private ListPreference dtmfToneLength;
+   private SwitchPreferenceCompat enableDndInCall;
+   private SwitchPreferenceCompat callRecordAutostart;
++  private ListPreference callRecordQuality;
++  private SwitchPreferenceCompat callRecordSeparateVoices;
+ 
+   private NotificationManager notificationManager;
+ 
+@@ -168,10 +171,26 @@
+               findPreference(context.getString(R.string.call_recording_category_key)));
+     } else {
+       callRecordAutostart.setOnPreferenceChangeListener(this);
++      callRecordQuality = findPreference(context.getString(R.string.call_recording_quality_key));
++      callRecordQuality.setOnPreferenceChangeListener(this);
++      callRecordSeparateVoices =
++          findPreference(context.getString(R.string.call_recording_separate_voices_key));
++      updateSeparateVoices(callRecordQuality.getValue());
++      findPreference(context.getString(R.string.call_recordings_key))
++          .setIntent(new Intent(context, CallRecordingsActivity.class));
+     }
+     notificationManager = context.getSystemService(NotificationManager.class);
+   }
+ 
++  /** AMR-WB is mono only. */
++  private void updateSeparateVoices(String quality) {
++    boolean stereoSupported = !"0".equals(quality);
++    callRecordSeparateVoices.setEnabled(stereoSupported);
++    callRecordSeparateVoices.setSummary(stereoSupported
++        ? R.string.call_recording_separate_voices_summary
++        : R.string.call_recording_separate_voices_unavailable);
++  }
++
+   @Override
+   public void onResume() {
+     super.onResume();
+@@ -234,6 +253,8 @@
+         // At this time, it is unknown whether the user granted the permission
+         return false;
+       }
++    } else if (preference == callRecordQuality) {
++      updateSeparateVoices((String) objValue);
+     } else if (preference == callRecordAutostart) {
+       boolean newValue = (Boolean) objValue;
+       if (newValue) {
+@@ -279,6 +300,9 @@
+           getActivity().getContentResolver(),
+           Settings.System.DTMF_TONE_WHEN_DIALING,
+           playDtmfTone.isChecked() ? PLAY_DTMF_TONE : NO_DTMF_TONE);
++    } else {
++      // Lets preferences with an intent open it
++      return super.onPreferenceTreeClick(preference);
+     }
+     return true;
+   }
+--- a/java/com/android/dialer/calldetails/CallDetailsActivityCommon.java
++++ b/java/com/android/dialer/calldetails/CallDetailsActivityCommon.java
+@@ -41,7 +41,9 @@
+ import com.android.dialer.calldetails.CallDetailsEntries.CallDetailsEntry;
+ import com.android.dialer.callintent.CallInitiationType;
+ import com.android.dialer.callintent.CallIntentBuilder;
++import com.android.dialer.callrecord.CallRecording;
+ import com.android.dialer.callrecord.CallRecordingDataStore;
++import com.android.dialer.callrecord.CallRecordingPlayerView;
+ import com.android.dialer.common.Assert;
+ import com.android.dialer.common.LogUtil;
+ import com.android.dialer.common.concurrent.DialerExecutor.FailureListener;
+@@ -90,6 +92,7 @@
+   private CallDetailsEntries callDetailsEntries;
+   private SupportUiListener<ImmutableSet<String>> checkRttTranscriptAvailabilityListener;
+   private CallRecordingDataStore callRecordingDataStore;
++  private CallRecordingPlayerView recordingPlayer;
+ 
+   /**
+    * Handles the intent that launches {@link OldCallDetailsActivity} or {@link CallDetailsActivity},
+@@ -122,6 +125,8 @@
+         DialerExecutorComponent.get(this)
+             .createUiListener(getSupportFragmentManager(), "Query RTT transcript availability");
+     callRecordingDataStore = new CallRecordingDataStore();
++    recordingPlayer = findViewById(R.id.call_recording_player);
++    recordingPlayer.attachTo(this);
+     handleIntent(getIntent());
+     setupRecyclerViewForEntries();
+   }
+@@ -176,6 +181,7 @@
+   protected void onNewIntent(Intent intent) {
+     super.onNewIntent(intent);
+ 
++    recordingPlayer.close();
+     handleIntent(intent);
+     setupRecyclerViewForEntries();
+   }
+@@ -273,6 +279,11 @@
+               RttTranscriptActivity.getIntent(getActivity(), transcriptId, primaryText, photoInfo));
+     }
+ 
++    @Override
++    public void playRecording(CallRecording recording, String title) {
++      getActivity().recordingPlayer.play(recording.getUri(), title);
++    }
++
+     private CallDetailsActivityCommon getActivity() {
+       return Preconditions.checkNotNull(activityWeakReference.get());
+     }
+--- a/java/com/android/dialer/calldetails/CallDetailsEntryViewHolder.java
++++ b/java/com/android/dialer/calldetails/CallDetailsEntryViewHolder.java
+@@ -17,21 +17,14 @@
+ 
+ package com.android.dialer.calldetails;
+ 
+-import android.content.ActivityNotFoundException;
+-import android.content.ContentUris;
+ import android.content.Context;
+-import android.content.Intent;
+-import android.net.Uri;
+ import android.provider.CallLog.Calls;
+-import android.provider.MediaStore;
+-import android.text.TextUtils;
+ import android.text.format.DateFormat;
++import android.text.format.DateUtils;
+ import android.view.Menu;
+ import android.view.View;
+-import android.webkit.MimeTypeMap;
+ import android.widget.PopupMenu;
+ import android.widget.TextView;
+-import android.widget.Toast;
+ 
+ import androidx.annotation.ColorInt;
+ import androidx.core.content.ContextCompat;
+@@ -61,6 +54,9 @@
+   interface CallDetailsEntryListener {
+     /** Shows RTT transcript. */
+     void showRttTranscript(String transcriptId, String primaryText, PhotoInfo photoInfo);
++
++    /** Plays a recording of the call. */
++    void playRecording(CallRecording recording, String title);
+   }
+ 
+   private final CallDetailsEntryListener callDetailsEntryListener;
+@@ -139,7 +135,7 @@
+     }
+ 
+     int count = recordings != null ? recordings.size() : 0;
+-    playbackButton.setOnClickListener(v -> handleRecordingClick(v, recordings));
++    playbackButton.setOnClickListener(v -> handleRecordingClick(v, recordings, entry.getDate()));
+     playbackButton.setText(
+         context.getResources().getQuantityString(R.plurals.play_recordings, count, count));
+     playbackButton.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
+@@ -164,10 +160,12 @@
+     }
+   }
+ 
+-  private void handleRecordingClick(View v, List<CallRecording> recordings) {
++  private void handleRecordingClick(View v, List<CallRecording> recordings, long callDate) {
++    final String title = DateUtils.formatDateTime(
++        v.getContext(), callDate, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME);
+     final Context context = v.getContext();
+     if (recordings.size() == 1) {
+-      playRecording(context, recordings.get(0));
++      callDetailsEntryListener.playRecording(recordings.get(0), title);
+     } else {
+       PopupMenu menu = new PopupMenu(context, v);
+       String pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(),
+@@ -180,30 +178,13 @@
+         menu.getMenu().add(Menu.NONE, i, i, formattedDate);
+       }
+       menu.setOnMenuItemClickListener(item -> {
+-        playRecording(context, recordings.get(item.getItemId()));
++        callDetailsEntryListener.playRecording(recordings.get(item.getItemId()), title);
+         return true;
+       });
+       menu.show();
+     }
+  }
+ 
+-  private void playRecording(Context context, CallRecording recording) {
+-    Uri uri = ContentUris.withAppendedId(
+-        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, recording.mediaId);
+-    String extension = MimeTypeMap.getFileExtensionFromUrl(recording.fileName);
+-    String mime = !TextUtils.isEmpty(extension)
+-        ? MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) : "audio/*";
+-    try {
+-      Intent intent = new Intent(Intent.ACTION_VIEW)
+-          .setDataAndType(uri, mime)
+-          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+-      context.startActivity(intent);
+-    } catch (ActivityNotFoundException e) {
+-      Toast.makeText(context, R.string.call_playback_no_app_found_toast, Toast.LENGTH_LONG)
+-          .show();
+-    }
+-  }
+-
+   private static @ColorInt int getColorForCallType(Context context, int callType) {
+     switch (callType) {
+       case Calls.OUTGOING_TYPE:
+--- a/java/com/android/dialer/calldetails/res/layout/call_details_activity.xml
++++ b/java/com/android/dialer/calldetails/res/layout/call_details_activity.xml
+@@ -30,6 +30,13 @@
+   <androidx.recyclerview.widget.RecyclerView
+       android:id="@+id/recycler_view"
+       android:layout_width="match_parent"
+-      android:layout_height="match_parent"
++      android:layout_height="0dp"
++      android:layout_weight="1"
+       android:background="?android:attr/colorBackground"/>
++
++  <com.android.dialer.callrecord.CallRecordingPlayerView
++      android:id="@+id/call_recording_player"
++      android:layout_width="match_parent"
++      android:layout_height="wrap_content"
++      android:visibility="gone"/>
+ </LinearLayout>
+--- a/java/com/android/dialer/callrecord/CallRecording.java
++++ b/java/com/android/dialer/callrecord/CallRecording.java
+@@ -17,7 +17,9 @@
+ 
+ package com.android.dialer.callrecord;
+ 
++import android.content.ContentUris;
+ import android.content.ContentValues;
++import android.net.Uri;
+ import android.os.Parcel;
+ import android.os.Parcelable;
+ import android.provider.MediaStore;
+@@ -25,6 +27,8 @@
+ import android.webkit.MimeTypeMap;
+ 
+ public final class CallRecording implements Parcelable {
++  static final String RELATIVE_PATH = "Recordings/Call recordings";
++
+   public final String phoneNumber;
+   public final long creationTime;
+   public final String fileName;
+@@ -61,15 +65,20 @@
+     mediaId = in.readLong();
+   }
+ 
++  public Uri getUri() {
++    return ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId);
++  }
++
+   public static ContentValues generateMediaInsertValues(String fileName, long creationTime) {
+     final ContentValues cv = new ContentValues(5);
+ 
+-    cv.put(MediaStore.Audio.Media.RELATIVE_PATH, "Recordings/Call recordings");
++    cv.put(MediaStore.Audio.Media.RELATIVE_PATH, RELATIVE_PATH);
+     cv.put(MediaStore.Audio.Media.DISPLAY_NAME, fileName);
+     cv.put(MediaStore.Audio.Media.DATE_TAKEN, creationTime);
+     cv.put(MediaStore.Audio.Media.IS_PENDING, 1);
+ 
+-    final String extension = MimeTypeMap.getFileExtensionFromUrl(fileName);
++    // MimeTypeMap.getFileExtensionFromUrl doesn't accept the + of international numbers
++    final String extension = fileName.substring(fileName.lastIndexOf('.') + 1);
+     final String mime = !TextUtils.isEmpty(extension)
+         ? MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) : "audio/*";
+     cv.put(MediaStore.Audio.Media.MIME_TYPE, mime);
+--- a/java/com/android/dialer/callrecord/CallRecordingDataStore.java
++++ b/java/com/android/dialer/callrecord/CallRecordingDataStore.java
+@@ -138,6 +138,17 @@
+     return resultList;
+   }
+ 
++  /** Forget a recording whose file was deleted. */
++  public void removeRecording(long mediaId) {
++    try {
++      mDatabase.delete(CallRecordingsContract.CallRecording.TABLE_NAME,
++          CallRecordingsContract.CallRecording.COLUMN_NAME_MEDIA_ID + " = ?",
++          new String[] { String.valueOf(mediaId) });
++    } catch (SQLiteException e) {
++      Log.w(TAG, "Failed to remove recording " + mediaId, e);
++    }
++  }
++
+   public SparseArray<CallRecording> getUnmigratedRecordingData() {
+     final String query = "SELECT " +
+         CallRecordingsContract.CallRecording._ID + "," +
+--- /dev/null
++++ b/java/com/android/dialer/callrecord/CallRecordingPlayerView.java
+@@ -0,0 +1,269 @@
++/*
++ * Copyright (C) 2026 The Evolution X Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.dialer.callrecord;
++
++import android.content.BroadcastReceiver;
++import android.content.Context;
++import android.content.Intent;
++import android.content.IntentFilter;
++import android.content.res.TypedArray;
++import android.graphics.Color;
++import android.media.AudioAttributes;
++import android.media.AudioFocusRequest;
++import android.media.AudioManager;
++import android.media.MediaPlayer;
++import android.net.Uri;
++import android.os.Handler;
++import android.os.Looper;
++import android.text.format.DateUtils;
++import android.util.AttributeSet;
++import android.util.Log;
++import android.widget.ImageButton;
++import android.widget.LinearLayout;
++import android.widget.SeekBar;
++import android.widget.TextView;
++import android.widget.Toast;
++
++import androidx.annotation.NonNull;
++import androidx.annotation.Nullable;
++import androidx.appcompat.app.AppCompatActivity;
++import androidx.lifecycle.DefaultLifecycleObserver;
++import androidx.lifecycle.Lifecycle;
++import androidx.lifecycle.LifecycleOwner;
++
++import com.android.dialer.R;
++
++import java.io.IOException;
++
++/** A small player for call recordings, shown at the bottom of a screen while it's in use. */
++public class CallRecordingPlayerView extends LinearLayout implements DefaultLifecycleObserver {
++  private static final String TAG = "CallRecordingPlayerView";
++
++  private static final long POSITION_UPDATE_MS = 200;
++  private static final AudioAttributes AUDIO_ATTRIBUTES = new AudioAttributes.Builder()
++      .setUsage(AudioAttributes.USAGE_MEDIA)
++      .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
++      .build();
++
++  private final Handler handler = new Handler(Looper.getMainLooper());
++  private final Runnable updatePosition = this::updatePosition;
++  private final BroadcastReceiver noisyReceiver = new BroadcastReceiver() {
++    @Override
++    public void onReceive(Context context, Intent intent) {
++      // Headphones were unplugged. Don't continue on the speaker.
++      pause();
++    }
++  };
++  private final AudioManager audioManager;
++  private final AudioFocusRequest focusRequest =
++      new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
++          .setAudioAttributes(AUDIO_ATTRIBUTES)
++          .setWillPauseWhenDucked(true)
++          .setOnAudioFocusChangeListener(change -> {
++            if (change < 0) {
++              pause();
++            }
++          }, handler)
++          .build();
++
++  private final TextView titleView;
++  private final TextView timeView;
++  private final ImageButton playPauseButton;
++  private final SeekBar seekBar;
++
++  private Lifecycle lifecycle;
++  // Both are null while the player is closed
++  private MediaPlayer mediaPlayer;
++  private Uri uri;
++  private boolean prepared = false;
++
++  public CallRecordingPlayerView(Context context, @Nullable AttributeSet attrs) {
++    super(context, attrs);
++    audioManager = context.getSystemService(AudioManager.class);
++
++    setOrientation(VERTICAL);
++    TypedArray colors =
++        context.obtainStyledAttributes(new int[] {android.R.attr.colorBackgroundFloating});
++    setBackgroundColor(colors.getColor(0, Color.TRANSPARENT));
++    colors.recycle();
++    float density = getResources().getDisplayMetrics().density;
++    setElevation(8 * density);
++    setPadding((int) (4 * density), (int) (8 * density), (int) (4 * density), (int) (8 * density));
++
++    inflate(context, R.layout.call_recording_player, this);
++    titleView = findViewById(R.id.call_recording_player_title);
++    timeView = findViewById(R.id.call_recording_player_time);
++    playPauseButton = findViewById(R.id.call_recording_player_play_pause);
++    playPauseButton.setOnClickListener(v -> toggle());
++    findViewById(R.id.call_recording_player_close).setOnClickListener(v -> close());
++    seekBar = findViewById(R.id.call_recording_player_seek_bar);
++    seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
++      @Override
++      public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
++        if (fromUser && prepared) {
++          mediaPlayer.seekTo(progress, MediaPlayer.SEEK_CLOSEST);
++          showTime(progress);
++        }
++      }
++
++      @Override
++      public void onStartTrackingTouch(SeekBar bar) {}
++
++      @Override
++      public void onStopTrackingTouch(SeekBar bar) {}
++    });
++  }
++
++  /** Pauses and closes the player along with the activity. Call this once, before playing. */
++  public void attachTo(AppCompatActivity activity) {
++    activity.setVolumeControlStream(AudioManager.STREAM_MUSIC);
++    getContext().registerReceiver(noisyReceiver,
++        new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), Context.RECEIVER_NOT_EXPORTED);
++    lifecycle = activity.getLifecycle();
++    lifecycle.addObserver(this);
++  }
++
++  @Override
++  public void onStop(@NonNull LifecycleOwner owner) {
++    pause();
++  }
++
++  @Override
++  public void onDestroy(@NonNull LifecycleOwner owner) {
++    getContext().unregisterReceiver(noisyReceiver);
++    close();
++  }
++
++  /** The recording in the player, or null while it's closed. */
++  @Nullable
++  public Uri getUri() {
++    return uri;
++  }
++
++  /** Plays a recording, or pauses and resumes it if it's already in the player. */
++  public void play(Uri recording, String title) {
++    if (recording.equals(uri)) {
++      toggle();
++      return;
++    }
++    close();
++
++    uri = recording;
++    titleView.setText(title);
++    seekBar.setProgress(0);
++    timeView.setText(null);
++    showPlaying(false);
++    setVisibility(VISIBLE);
++
++    mediaPlayer = new MediaPlayer();
++    mediaPlayer.setAudioAttributes(AUDIO_ATTRIBUTES);
++    mediaPlayer.setOnPreparedListener(player -> {
++      prepared = true;
++      seekBar.setMax(Math.max(player.getDuration(), 0));
++      showTime(0);
++      start();
++    });
++    mediaPlayer.setOnCompletionListener(player -> {
++      pause();
++      player.seekTo(0);
++      seekBar.setProgress(0);
++      showTime(0);
++    });
++    mediaPlayer.setOnErrorListener((player, what, extra) -> {
++      onFailed();
++      return true;
++    });
++    try {
++      mediaPlayer.setDataSource(getContext(), recording);
++      mediaPlayer.prepareAsync();
++    } catch (IOException | RuntimeException e) {
++      Log.e(TAG, "Could not open the recording", e);
++      onFailed();
++    }
++  }
++
++  private void onFailed() {
++    close();
++    Toast.makeText(getContext(), R.string.call_recordings_play_failed, Toast.LENGTH_LONG).show();
++  }
++
++  private void toggle() {
++    if (!prepared) {
++      return; // starts by itself once it's ready
++    }
++    if (mediaPlayer.isPlaying()) {
++      pause();
++    } else {
++      start();
++    }
++  }
++
++  private void start() {
++    if (!lifecycle.getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
++      return; // left the screen while the recording was loading
++    }
++    if (audioManager.requestAudioFocus(focusRequest) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
++      return;
++    }
++    mediaPlayer.start();
++    showPlaying(true);
++    updatePosition();
++  }
++
++  public void pause() {
++    if (!prepared) {
++      return;
++    }
++    if (mediaPlayer.isPlaying()) {
++      mediaPlayer.pause();
++    }
++    audioManager.abandonAudioFocusRequest(focusRequest);
++    handler.removeCallbacks(updatePosition);
++    showPlaying(false);
++  }
++
++  public void close() {
++    if (mediaPlayer != null) {
++      mediaPlayer.release();
++      audioManager.abandonAudioFocusRequest(focusRequest);
++    }
++    mediaPlayer = null;
++    uri = null;
++    prepared = false;
++    handler.removeCallbacks(updatePosition);
++    setVisibility(GONE);
++  }
++
++  private void updatePosition() {
++    int position = mediaPlayer.getCurrentPosition();
++    seekBar.setProgress(position);
++    showTime(position);
++    handler.postDelayed(updatePosition, POSITION_UPDATE_MS);
++  }
++
++  private void showTime(int positionMs) {
++    timeView.setText(DateUtils.formatElapsedTime(positionMs / DateUtils.SECOND_IN_MILLIS) + " / "
++        + DateUtils.formatElapsedTime(seekBar.getMax() / DateUtils.SECOND_IN_MILLIS));
++  }
++
++  private void showPlaying(boolean playing) {
++    playPauseButton.setImageResource(playing
++        ? R.drawable.quantum_ic_pause_vd_theme_24 : R.drawable.quantum_ic_play_arrow_vd_theme_24);
++    playPauseButton.setContentDescription(getContext().getString(
++        playing ? R.string.call_recordings_pause : R.string.call_recordings_play));
++  }
++}
+--- /dev/null
++++ b/java/com/android/dialer/callrecord/CallRecordingsActivity.java
+@@ -0,0 +1,577 @@
++/*
++ * Copyright (C) 2026 The Evolution X Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.dialer.callrecord;
++
++import android.app.AlertDialog;
++import android.content.ContentResolver;
++import android.content.ContentUris;
++import android.content.Context;
++import android.content.Intent;
++import android.database.ContentObserver;
++import android.database.Cursor;
++import android.net.Uri;
++import android.os.Bundle;
++import android.os.Handler;
++import android.os.Looper;
++import android.provider.ContactsContract.PhoneLookup;
++import android.provider.MediaStore;
++import android.telephony.PhoneNumberUtils;
++import android.text.TextUtils;
++import android.text.format.DateUtils;
++import android.util.Log;
++import android.view.LayoutInflater;
++import android.view.Menu;
++import android.view.MenuItem;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.CheckBox;
++import android.widget.PopupMenu;
++import android.widget.TextView;
++import android.widget.Toast;
++
++import androidx.activity.result.ActivityResult;
++import androidx.activity.result.ActivityResultLauncher;
++import androidx.activity.result.IntentSenderRequest;
++import androidx.activity.result.contract.ActivityResultContracts;
++import androidx.annotation.NonNull;
++import androidx.appcompat.view.ActionMode;
++import androidx.recyclerview.widget.LinearLayoutManager;
++import androidx.recyclerview.widget.RecyclerView;
++
++import com.android.dialer.R;
++import com.android.dialer.app.BaseActivity;
++import com.android.dialer.location.GeoUtil;
++
++import java.text.ParseException;
++import java.text.SimpleDateFormat;
++import java.util.ArrayList;
++import java.util.Collections;
++import java.util.Date;
++import java.util.HashMap;
++import java.util.HashSet;
++import java.util.List;
++import java.util.Locale;
++import java.util.Map;
++import java.util.Set;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
++
++/** Lists all call recordings by date and plays them. */
++public class CallRecordingsActivity extends BaseActivity {
++  private static final String TAG = "CallRecordingsActivity";
++
++  private static final long RELOAD_DELAY_MS = 300;
++
++  // number_date_time.extension, see CallRecorderService. MediaStore may add " (1)".
++  private static final Pattern FILE_NAME =
++      Pattern.compile("(.*)_(\\d{6}_\\d{9})(?: \\(\\d+\\))?\\.\\w+");
++  private static final String FILE_NAME_DATE = "yyMMdd_HHmmssSSS";
++  // CallRecord_date-time_number.extension, used by other versions of the dialer
++  private static final Pattern OTHER_FILE_NAME =
++      Pattern.compile("CallRecord_(\\d{8}-\\d{6})_(.*?)(?: \\(\\d+\\))?\\.\\w+");
++  private static final String OTHER_FILE_NAME_DATE = "yyyyMMdd-HHmmss";
++  private static final String UNKNOWN_NUMBER = "unknown";
++
++  private record Recording(
++      long mediaId, String title, long date, long durationMs, String mimeType) {
++    Uri uri() {
++      return ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId);
++    }
++  }
++
++  private final Handler handler = new Handler(Looper.getMainLooper());
++  private final ExecutorService executor = Executors.newSingleThreadExecutor();
++  private final Runnable reload = this::load;
++  private final ContentObserver observer = new ContentObserver(handler) {
++    @Override
++    public void onChange(boolean selfChange) {
++      handler.removeCallbacks(reload);
++      handler.postDelayed(reload, RELOAD_DELAY_MS);
++    }
++  };
++  private final ActivityResultLauncher<IntentSenderRequest> deleteLauncher =
++      registerForActivityResult(
++          new ActivityResultContracts.StartIntentSenderForResult(), this::onDeleteRequestResult);
++
++  private final ActionMode.Callback selectionCallback = new ActionMode.Callback() {
++    @Override
++    public boolean onCreateActionMode(ActionMode mode, Menu menu) {
++      mode.getMenuInflater().inflate(R.menu.call_recordings_selection, menu);
++      return true;
++    }
++
++    @Override
++    public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
++      return false;
++    }
++
++    @Override
++    public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
++      if (item.getItemId() == R.id.call_recordings_select_all) {
++        for (Recording recording : adapter.getRecordings()) {
++          selectedIds.add(recording.mediaId);
++        }
++        updateSelection();
++      } else if (item.getItemId() == R.id.call_recordings_share) {
++        share(getSelectedRecordings());
++      } else if (item.getItemId() == R.id.call_recordings_delete) {
++        confirmDelete(getSelectedRecordings());
++      } else {
++        return false;
++      }
++      return true;
++    }
++
++    @Override
++    public void onDestroyActionMode(ActionMode mode) {
++      actionMode = null;
++      selectedIds.clear();
++      adapter.notifyDataSetChanged();
++    }
++  };
++
++  private final Set<Long> selectedIds = new HashSet<>();
++  // Null unless recordings are being selected
++  private ActionMode actionMode;
++  // Waiting for the user to allow deleting them
++  private List<Recording> deleteRequest = Collections.emptyList();
++
++  private final Adapter adapter = new Adapter();
++  private View emptyView;
++  private CallRecordingPlayerView player;
++
++  @Override
++  protected void onCreate(Bundle savedInstanceState) {
++    super.onCreate(savedInstanceState);
++    setContentView(R.layout.call_recordings_activity);
++    getSupportActionBar().setDisplayHomeAsUpEnabled(true);
++
++    emptyView = findViewById(R.id.call_recordings_empty);
++    RecyclerView list = findViewById(R.id.call_recordings_list);
++    list.setLayoutManager(new LinearLayoutManager(this));
++    list.setAdapter(adapter);
++    setupInsets(findViewById(R.id.call_recordings_frame));
++
++    player = findViewById(R.id.call_recording_player);
++    player.attachTo(this);
++  }
++
++  @Override
++  protected void onStart() {
++    super.onStart();
++    getContentResolver().registerContentObserver(
++        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, observer);
++    load();
++  }
++
++  @Override
++  protected void onStop() {
++    getContentResolver().unregisterContentObserver(observer);
++    handler.removeCallbacks(reload);
++    super.onStop();
++  }
++
++  @Override
++  protected void onDestroy() {
++    executor.shutdown();
++    super.onDestroy();
++  }
++
++  @Override
++  public boolean onOptionsItemSelected(MenuItem item) {
++    if (item.getItemId() == android.R.id.home) {
++      finish();
++      return true;
++    }
++    return super.onOptionsItemSelected(item);
++  }
++
++  private void load() {
++    executor.execute(() -> {
++      List<Recording> recordings = queryRecordings(getApplicationContext());
++      handler.post(() -> {
++        if (!isDestroyed()) {
++          adapter.setRecordings(recordings);
++          retainSelection(recordings);
++          emptyView.setVisibility(recordings.isEmpty() ? View.VISIBLE : View.GONE);
++        }
++      });
++    });
++  }
++
++  /** Unselects recordings that no longer exist. */
++  private void retainSelection(List<Recording> recordings) {
++    if (actionMode == null) {
++      return;
++    }
++    Set<Long> ids = new HashSet<>();
++    for (Recording recording : recordings) {
++      ids.add(recording.mediaId);
++    }
++    if (selectedIds.retainAll(ids)) {
++      updateSelection();
++    }
++  }
++
++  /** In the order of the list. */
++  private List<Recording> getSelectedRecordings() {
++    List<Recording> result = new ArrayList<>();
++    for (Recording recording : adapter.getRecordings()) {
++      if (selectedIds.contains(recording.mediaId)) {
++        result.add(recording);
++      }
++    }
++    return result;
++  }
++
++  private static List<Recording> queryRecordings(Context context) {
++    List<Recording> result = new ArrayList<>();
++    Map<String, String> titles = new HashMap<>();
++    String[] projection = {
++      MediaStore.Audio.Media._ID,
++      MediaStore.Audio.Media.DISPLAY_NAME,
++      MediaStore.Audio.Media.DATE_ADDED,
++      MediaStore.Audio.Media.DURATION,
++      MediaStore.Audio.Media.MIME_TYPE,
++    };
++    // MediaStore always stores the path with a trailing slash
++    String[] args = {CallRecording.RELATIVE_PATH + "/"};
++    try (Cursor cursor = context.getContentResolver().query(
++        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, projection,
++        MediaStore.Audio.Media.RELATIVE_PATH + " = ?", args, null)) {
++      while (cursor != null && cursor.moveToNext()) {
++        String fileName = cursor.getString(1);
++        String title = fileName;
++        long date = cursor.getLong(2) * DateUtils.SECOND_IN_MILLIS;
++        Matcher matcher = FILE_NAME.matcher(fileName);
++        Matcher otherMatcher = OTHER_FILE_NAME.matcher(fileName);
++        if (matcher.matches()) {
++          title = titles.computeIfAbsent(matcher.group(1), number -> getTitle(context, number));
++          date = parseDate(FILE_NAME_DATE, matcher.group(2), date);
++        } else if (otherMatcher.matches()) {
++          title =
++              titles.computeIfAbsent(otherMatcher.group(2), number -> getTitle(context, number));
++          date = parseDate(OTHER_FILE_NAME_DATE, otherMatcher.group(1), date);
++        }
++        result.add(new Recording(
++            cursor.getLong(0), title, date, cursor.getLong(3), cursor.getString(4)));
++      }
++    } catch (RuntimeException e) {
++      Log.e(TAG, "Could not read the recordings", e);
++    }
++    Collections.sort(result, (a, b) -> Long.compare(b.date, a.date));
++    return result;
++  }
++
++  private static long parseDate(String format, String text, long fallback) {
++    try {
++      Date date = new SimpleDateFormat(format, Locale.US).parse(text);
++      return date != null ? date.getTime() : fallback;
++    } catch (ParseException e) {
++      return fallback;
++    }
++  }
++
++  /** The contact name if there is one, else the number. */
++  private static String getTitle(Context context, String number) {
++    if (number.isEmpty() || number.equals(UNKNOWN_NUMBER)) {
++      return context.getString(R.string.unknown);
++    }
++    Uri uri = Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number));
++    try (Cursor cursor = context.getContentResolver().query(
++        uri, new String[] {PhoneLookup.DISPLAY_NAME}, null, null, null)) {
++      if (cursor != null && cursor.moveToFirst() && !TextUtils.isEmpty(cursor.getString(0))) {
++        return cursor.getString(0);
++      }
++    } catch (RuntimeException e) {
++      Log.w(TAG, "Contact lookup failed", e);
++    }
++    String formatted =
++        PhoneNumberUtils.formatNumber(number, GeoUtil.getCurrentCountryIso(context));
++    return formatted != null ? formatted : number;
++  }
++
++  private void openWith(Recording recording) {
++    player.pause();
++    Intent intent = new Intent(Intent.ACTION_VIEW)
++        .setDataAndType(recording.uri(), recording.mimeType)
++        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
++    startActivity(Intent.createChooser(intent, null));
++  }
++
++  private void share(List<Recording> recordings) {
++    if (recordings.isEmpty()) {
++      return;
++    }
++    Intent intent;
++    if (recordings.size() == 1) {
++      Recording recording = recordings.get(0);
++      intent = new Intent(Intent.ACTION_SEND)
++          .setType(recording.mimeType)
++          .putExtra(Intent.EXTRA_STREAM, recording.uri());
++    } else {
++      ArrayList<Uri> uris = new ArrayList<>();
++      for (Recording recording : recordings) {
++        uris.add(recording.uri());
++      }
++      intent = new Intent(Intent.ACTION_SEND_MULTIPLE)
++          .setType("audio/*")
++          .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
++    }
++    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
++    startActivity(Intent.createChooser(intent, null));
++  }
++
++  private void confirmDelete(List<Recording> recordings) {
++    int count = recordings.size();
++    if (count == 0) {
++      return;
++    }
++    AlertDialog.Builder dialog = new AlertDialog.Builder(this)
++        .setTitle(getResources().getQuantityString(
++            R.plurals.call_recordings_delete_title, count, count))
++        .setPositiveButton(R.string.delete, (d, which) -> {
++          if (actionMode != null) {
++            actionMode.finish();
++          }
++          delete(recordings);
++        })
++        .setNegativeButton(android.R.string.cancel, null);
++    if (count == 1) {
++      Recording recording = recordings.get(0);
++      dialog.setMessage(recording.title + "\n" + formatDateTime(recording.date));
++    }
++    dialog.show();
++  }
++
++  private void delete(List<Recording> recordings) {
++    for (Recording recording : recordings) {
++      if (recording.uri().equals(player.getUri())) {
++        player.close();
++      }
++    }
++    Context context = getApplicationContext();
++    executor.execute(() -> {
++      ContentResolver resolver = context.getContentResolver();
++      List<Recording> deleted = new ArrayList<>();
++      List<Recording> notOwned = new ArrayList<>();
++      int failed = 0;
++      for (Recording recording : recordings) {
++        try {
++          resolver.delete(recording.uri(), null, null);
++          deleted.add(recording);
++        } catch (SecurityException e) {
++          notOwned.add(recording);
++        } catch (RuntimeException e) {
++          Log.e(TAG, "Could not delete a recording", e);
++          failed++;
++        }
++      }
++      forget(context, deleted);
++      if (!notOwned.isEmpty()) {
++        // Not created by this installation of the dialer, so Android has to ask the user
++        handler.post(() -> requestDelete(notOwned));
++      }
++      if (failed > 0) {
++        String message = context.getResources().getQuantityString(
++            R.plurals.call_recordings_delete_failed, failed, failed);
++        handler.post(() -> Toast.makeText(context, message, Toast.LENGTH_LONG).show());
++      }
++    });
++  }
++
++  /** Call details link to the recordings of a call. */
++  private static void forget(Context context, List<Recording> recordings) {
++    CallRecordingDataStore dataStore = new CallRecordingDataStore();
++    dataStore.open(context);
++    for (Recording recording : recordings) {
++      dataStore.removeRecording(recording.mediaId);
++    }
++    dataStore.close();
++  }
++
++  private void requestDelete(List<Recording> recordings) {
++    if (isDestroyed()) {
++      return;
++    }
++    List<Uri> uris = new ArrayList<>();
++    for (Recording recording : recordings) {
++      uris.add(recording.uri());
++    }
++    deleteRequest = recordings;
++    deleteLauncher.launch(new IntentSenderRequest.Builder(
++        MediaStore.createDeleteRequest(getContentResolver(), uris).getIntentSender()).build());
++  }
++
++  private void onDeleteRequestResult(ActivityResult result) {
++    List<Recording> recordings = deleteRequest;
++    deleteRequest = Collections.emptyList();
++    if (result.getResultCode() == RESULT_OK && !recordings.isEmpty()) {
++      Context context = getApplicationContext();
++      executor.execute(() -> forget(context, recordings));
++    }
++  }
++
++  private void toggleSelection(Recording recording) {
++    if (!selectedIds.remove(recording.mediaId)) {
++      selectedIds.add(recording.mediaId);
++    }
++    updateSelection();
++  }
++
++  /** Shows the selection, and starts or ends selecting as needed. */
++  private void updateSelection() {
++    if (selectedIds.isEmpty()) {
++      if (actionMode != null) {
++        actionMode.finish();
++      }
++      return;
++    }
++    if (actionMode == null) {
++      actionMode = startSupportActionMode(selectionCallback);
++    }
++    if (actionMode != null) {
++      actionMode.setTitle(getResources().getQuantityString(
++          R.plurals.call_recordings_selected, selectedIds.size(), selectedIds.size()));
++    }
++    adapter.notifyDataSetChanged();
++  }
++
++  private void showOptions(View anchor, Recording recording) {
++    PopupMenu menu = new PopupMenu(this, anchor);
++    menu.getMenu().add(R.string.call_recordings_open_with).setOnMenuItemClickListener(item -> {
++      openWith(recording);
++      return true;
++    });
++    menu.getMenu().add(R.string.call_recordings_share).setOnMenuItemClickListener(item -> {
++      share(Collections.singletonList(recording));
++      return true;
++    });
++    menu.getMenu().add(R.string.delete).setOnMenuItemClickListener(item -> {
++      confirmDelete(Collections.singletonList(recording));
++      return true;
++    });
++    menu.show();
++  }
++
++  private String formatDateTime(long date) {
++    return DateUtils.formatDateTime(
++        this, date, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME);
++  }
++
++  private String formatDay(long date) {
++    if (DateUtils.isToday(date)) {
++      return getString(R.string.call_log_header_today);
++    }
++    if (DateUtils.isToday(date + DateUtils.DAY_IN_MILLIS)) {
++      return getString(R.string.call_log_header_yesterday);
++    }
++    return DateUtils.formatDateTime(this, date, DateUtils.FORMAT_SHOW_DATE
++        | DateUtils.FORMAT_SHOW_WEEKDAY);
++  }
++
++  private static final class ViewHolder extends RecyclerView.ViewHolder {
++    final TextView title;
++    final TextView details;
++    final View options;
++    final CheckBox checkBox;
++
++    ViewHolder(View view) {
++      super(view);
++      title = view.findViewById(R.id.call_recording_title);
++      details = view.findViewById(R.id.call_recording_details);
++      options = view.findViewById(R.id.call_recording_options);
++      checkBox = view.findViewById(R.id.call_recording_checkbox);
++    }
++  }
++
++  private final class Adapter extends RecyclerView.Adapter<ViewHolder> {
++    /** Day titles (String) and recordings (Recording). */
++    private final List<Object> items = new ArrayList<>();
++    private List<Recording> recordings = Collections.emptyList();
++
++    List<Recording> getRecordings() {
++      return recordings;
++    }
++
++    void setRecordings(List<Recording> recordings) {
++      this.recordings = recordings;
++      items.clear();
++      String lastDay = null;
++      for (Recording recording : recordings) {
++        String day = formatDay(recording.date);
++        if (!day.equals(lastDay)) {
++          items.add(day);
++          lastDay = day;
++        }
++        items.add(recording);
++      }
++      notifyDataSetChanged();
++    }
++
++    @Override
++    public int getItemCount() {
++      return items.size();
++    }
++
++    @Override
++    public int getItemViewType(int position) {
++      return items.get(position) instanceof Recording
++          ? R.layout.call_recordings_item : R.layout.call_recordings_day;
++    }
++
++    @NonNull
++    @Override
++    public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
++      return new ViewHolder(
++          LayoutInflater.from(parent.getContext()).inflate(viewType, parent, false));
++    }
++
++    @Override
++    public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
++      if (!(items.get(position) instanceof Recording recording)) {
++        holder.title.setText((String) items.get(position));
++        return;
++      }
++      String time = DateUtils.formatDateTime(
++          CallRecordingsActivity.this, recording.date, DateUtils.FORMAT_SHOW_TIME);
++      holder.title.setText(recording.title);
++      holder.details.setText(recording.durationMs > 0
++          ? time + " \u00b7 "
++              + DateUtils.formatElapsedTime(recording.durationMs / DateUtils.SECOND_IN_MILLIS)
++          : time);
++      boolean selecting = actionMode != null;
++      holder.checkBox.setVisibility(selecting ? View.VISIBLE : View.GONE);
++      holder.checkBox.setChecked(selectedIds.contains(recording.mediaId));
++      holder.options.setVisibility(selecting ? View.INVISIBLE : View.VISIBLE);
++      holder.itemView.setOnClickListener(v -> {
++        if (actionMode != null) {
++          toggleSelection(recording);
++        } else {
++          player.play(recording.uri(), recording.title);
++        }
++      });
++      holder.itemView.setOnLongClickListener(v -> {
++        toggleSelection(recording);
++        return true;
++      });
++      holder.options.setOnClickListener(v -> showOptions(v, recording));
++    }
++  }
++}
+--- /dev/null
++++ b/java/com/android/dialer/callrecord/impl/CallAudioRecorder.java
+@@ -0,0 +1,355 @@
++/*
++ * Copyright (C) 2026 The Evolution X Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.dialer.callrecord.impl;
++
++import android.media.AudioFormat;
++import android.media.AudioRecord;
++import android.media.MediaCodec;
++import android.media.MediaCodecInfo;
++import android.media.MediaFormat;
++import android.media.MediaMuxer;
++import android.os.ParcelFileDescriptor;
++import android.os.Process;
++import android.util.Log;
++
++import java.io.FileOutputStream;
++import java.io.IOException;
++import java.nio.ByteBuffer;
++import java.nio.ByteOrder;
++import java.nio.channels.FileChannel;
++
++/**
++ * Records a call at 48 kHz, either as AAC in an MP4 file or as uncompressed WAV. MediaRecorder can't
++ * write WAV, and gives no way to notice that the audio driver refused to record in stereo.
++ *
++ * <p>In stereo, the audio driver puts each side of the call on its own channel.
++ */
++final class CallAudioRecorder {
++  private static final String TAG = "CallAudioRecorder";
++
++  private static final int SAMPLE_RATE = 48000;
++  private static final int BYTES_PER_SAMPLE = 2;
++  private static final int AAC_BIT_RATE_PER_CHANNEL = 96000;
++  private static final int CHUNK_MS = 20;
++  private static final long CODEC_TIMEOUT_US = 10_000;
++  private static final long CODEC_FINISH_TIMEOUT_MS = 2000;
++  private static final long STOP_TIMEOUT_MS = 5000;
++
++  private interface Output {
++    void write(ByteBuffer pcm) throws IOException;
++
++    /** Completes the file. Throws if no audio was written, as the file is unusable then. */
++    void finish() throws IOException;
++
++    void release();
++  }
++
++  private final ParcelFileDescriptor pfd;
++  private final AudioRecord audioRecord;
++  private final int channelCount;
++  private final Output output;
++  private final Thread thread = new Thread(this::run, "CallAudioRecorder");
++
++  private volatile boolean stopping = false;
++  // Written by the thread, only read after joining it
++  private Exception finishError;
++
++  /** Takes ownership of the file descriptor, which must be readable, writable and seekable. */
++  CallAudioRecorder(ParcelFileDescriptor pfd, int audioSource, boolean wav, boolean stereo)
++      throws IOException {
++    this.pfd = pfd;
++    AudioRecord record = null;
++    Output out = null;
++    try {
++      if (stereo) {
++        try {
++          record = startAudioRecord(audioSource, AudioFormat.CHANNEL_IN_STEREO);
++        } catch (IllegalStateException | IllegalArgumentException e) {
++          Log.w(TAG, "Can't record in stereo, using mono", e);
++        }
++      }
++      if (record == null) {
++        record = startAudioRecord(audioSource, AudioFormat.CHANNEL_IN_MONO);
++      }
++      channelCount = record.getChannelCount();
++      out = wav ? new WavOutput() : new AacOutput();
++    } catch (IOException | RuntimeException e) {
++      if (record != null) {
++        record.release();
++      }
++      closeFile();
++      throw e;
++    }
++    audioRecord = record;
++    output = out;
++  }
++
++  private static AudioRecord startAudioRecord(int audioSource, int channelMask) {
++    int minSize =
++        AudioRecord.getMinBufferSize(SAMPLE_RATE, channelMask, AudioFormat.ENCODING_PCM_16BIT);
++    if (minSize <= 0) {
++      throw new IllegalStateException("Unsupported recording format");
++    }
++    int oneSecond = SAMPLE_RATE * BYTES_PER_SAMPLE * Integer.bitCount(channelMask);
++    AudioRecord record = new AudioRecord(audioSource, SAMPLE_RATE, channelMask,
++        AudioFormat.ENCODING_PCM_16BIT, Math.max(minSize * 2, oneSecond));
++    try {
++      record.startRecording(); // throws if the instance failed to initialize
++      if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
++        throw new IllegalStateException("AudioRecord did not start");
++      }
++    } catch (IllegalStateException e) {
++      record.release();
++      throw e;
++    }
++    return record;
++  }
++
++  void start() {
++    thread.start();
++  }
++
++  /** Stops recording and completes the file. Throws if the file is unusable. */
++  void stop() throws IOException {
++    stopping = true;
++    try {
++      audioRecord.stop(); // unblocks the pending read
++    } catch (IllegalStateException e) {
++      Log.w(TAG, "Error stopping AudioRecord", e);
++    }
++    boolean interrupted = false;
++    try {
++      thread.join(STOP_TIMEOUT_MS);
++    } catch (InterruptedException e) {
++      interrupted = true;
++    }
++    if (interrupted) {
++      Thread.currentThread().interrupt();
++    }
++    if (thread.isAlive()) {
++      // The thread still releases everything once it gets unstuck
++      throw new IOException("Timed out finishing the recording");
++    }
++    if (finishError != null) {
++      throw new IOException("Could not finish the recording", finishError);
++    }
++  }
++
++  private void run() {
++    Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
++    try {
++      try {
++        readUntilStopped();
++      } catch (IOException | RuntimeException e) {
++        // Keep what was recorded so far
++        Log.e(TAG, "Recording ended early", e);
++      }
++      output.finish();
++    } catch (IOException | RuntimeException e) {
++      finishError = e;
++    } finally {
++      output.release();
++      audioRecord.release();
++      closeFile();
++    }
++  }
++
++  private void readUntilStopped() throws IOException {
++    int chunkSize = SAMPLE_RATE * CHUNK_MS / 1000 * BYTES_PER_SAMPLE * channelCount;
++    ByteBuffer pcm = ByteBuffer.allocateDirect(chunkSize).order(ByteOrder.nativeOrder());
++    while (!stopping) {
++      pcm.clear();
++      int read = audioRecord.read(pcm, chunkSize);
++      if (read < 0) {
++        if (stopping) {
++          return;
++        }
++        throw new IOException("AudioRecord error " + read);
++      }
++      if (read > 0) {
++        pcm.position(0);
++        pcm.limit(read);
++        output.write(pcm);
++      }
++    }
++  }
++
++  private void closeFile() {
++    try {
++      pfd.close();
++    } catch (IOException e) {
++      Log.w(TAG, "Error closing file", e);
++    }
++  }
++
++  private final class WavOutput implements Output {
++    private static final int HEADER_SIZE = 44;
++
++    private final FileChannel channel;
++    private long dataSize = 0;
++
++    WavOutput() throws IOException {
++      channel = new FileOutputStream(pfd.getFileDescriptor()).getChannel();
++      writeFully(ByteBuffer.allocate(HEADER_SIZE)); // filled in by finish()
++    }
++
++    @Override
++    public void write(ByteBuffer pcm) throws IOException {
++      dataSize += pcm.remaining();
++      writeFully(pcm);
++    }
++
++    @Override
++    public void finish() throws IOException {
++      if (dataSize == 0) {
++        throw new IOException("No audio received");
++      }
++      // The sizes are unsigned 32 bit values. Players read longer files until the end.
++      int size = (int) Math.min(dataSize, 0xFFFFFFFFL - HEADER_SIZE);
++      int frameSize = BYTES_PER_SAMPLE * channelCount;
++      ByteBuffer header = ByteBuffer.allocate(HEADER_SIZE).order(ByteOrder.LITTLE_ENDIAN);
++      header.put(new byte[] {'R', 'I', 'F', 'F'}).putInt(size + HEADER_SIZE - 8);
++      header.put(new byte[] {'W', 'A', 'V', 'E', 'f', 'm', 't', ' '}).putInt(16);
++      header.putShort((short) 1).putShort((short) channelCount);
++      header.putInt(SAMPLE_RATE).putInt(SAMPLE_RATE * frameSize);
++      header.putShort((short) frameSize).putShort((short) (BYTES_PER_SAMPLE * 8));
++      header.put(new byte[] {'d', 'a', 't', 'a'}).putInt(size);
++      header.flip();
++      channel.position(0);
++      writeFully(header);
++    }
++
++    private void writeFully(ByteBuffer data) throws IOException {
++      while (data.hasRemaining()) {
++        channel.write(data);
++      }
++    }
++
++    @Override
++    public void release() {
++      // The file descriptor is closed by the recorder
++    }
++  }
++
++  private final class AacOutput implements Output {
++    private final MediaCodec codec;
++    private final MediaMuxer muxer;
++    private final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
++    private int track = -1;
++    private long framesQueued = 0;
++    private boolean hasAudio = false;
++
++    AacOutput() throws IOException {
++      MediaFormat format = MediaFormat.createAudioFormat(
++          MediaFormat.MIMETYPE_AUDIO_AAC, SAMPLE_RATE, channelCount);
++      format.setInteger(
++          MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
++      format.setInteger(MediaFormat.KEY_BIT_RATE, AAC_BIT_RATE_PER_CHANNEL * channelCount);
++      codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
++      MediaMuxer newMuxer = null;
++      try {
++        codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
++        codec.start();
++        newMuxer = new MediaMuxer(
++            pfd.getFileDescriptor(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
++      } finally {
++        if (newMuxer == null) {
++          codec.release();
++        }
++      }
++      muxer = newMuxer;
++    }
++
++    private long presentationTimeUs() {
++      return framesQueued * 1_000_000L / SAMPLE_RATE;
++    }
++
++    @Override
++    public void write(ByteBuffer pcm) {
++      while (pcm.hasRemaining()) {
++        int index = codec.dequeueInputBuffer(CODEC_TIMEOUT_US);
++        if (index >= 0) {
++          ByteBuffer input = codec.getInputBuffer(index);
++          input.clear();
++          int size = Math.min(input.remaining(), pcm.remaining());
++          int end = pcm.limit();
++          pcm.limit(pcm.position() + size);
++          input.put(pcm);
++          pcm.limit(end);
++          codec.queueInputBuffer(index, 0, size, presentationTimeUs(), 0);
++          framesQueued += size / (BYTES_PER_SAMPLE * channelCount);
++        }
++        drain(0);
++      }
++    }
++
++    /** Writes the available encoded audio to the file. Returns whether the stream has ended. */
++    private boolean drain(long timeoutUs) {
++      while (true) {
++        int index = codec.dequeueOutputBuffer(info, timeoutUs);
++        if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
++          track = muxer.addTrack(codec.getOutputFormat());
++          muxer.start();
++        } else if (index >= 0) {
++          boolean isConfig = (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0;
++          if (info.size > 0 && !isConfig && track >= 0) {
++            muxer.writeSampleData(track, codec.getOutputBuffer(index), info);
++            hasAudio = true;
++          }
++          codec.releaseOutputBuffer(index, false);
++          if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
++            return true;
++          }
++        } else if (index == MediaCodec.INFO_TRY_AGAIN_LATER) {
++          return false;
++        }
++      }
++    }
++
++    @Override
++    public void finish() throws IOException {
++      long deadline = System.nanoTime() + CODEC_FINISH_TIMEOUT_MS * 1_000_000;
++      boolean endQueued = false;
++      boolean ended = false;
++      while (!ended && System.nanoTime() < deadline) {
++        if (!endQueued) {
++          int index = codec.dequeueInputBuffer(CODEC_TIMEOUT_US);
++          if (index >= 0) {
++            codec.queueInputBuffer(
++                index, 0, 0, presentationTimeUs(), MediaCodec.BUFFER_FLAG_END_OF_STREAM);
++            endQueued = true;
++          }
++        }
++        ended = drain(CODEC_TIMEOUT_US);
++      }
++      if (!hasAudio) {
++        throw new IOException("No audio received");
++      }
++      muxer.stop();
++    }
++
++    @Override
++    public void release() {
++      codec.release();
++      try {
++        muxer.release();
++      } catch (RuntimeException e) {
++        Log.w(TAG, "Error releasing muxer", e);
++      }
++    }
++  }
++}
+--- a/java/com/android/dialer/callrecord/impl/CallRecorderService.java
++++ b/java/com/android/dialer/callrecord/impl/CallRecorderService.java
+@@ -44,7 +44,13 @@
+   private static final String TAG = "CallRecorderService";
+   private static final boolean DBG = false;
+ 
++  // Values of the quality preference
++  private static final int QUALITY_SMALL = 0;
++  private static final int QUALITY_LOSSLESS = 2;
++
++  // Only one of them is set while recording
+   private MediaRecorder mMediaRecorder = null;
++  private CallAudioRecorder mAudioRecorder = null;
+   private CallRecording mCurrentRecording = null;
+ 
+   private final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("yyMMdd_HHmmssSSS");
+@@ -62,7 +68,7 @@
+ 
+     @Override
+     public boolean isRecording() throws RemoteException {
+-      return mMediaRecorder != null;
++      return mMediaRecorder != null || mAudioRecorder != null;
+     }
+ 
+     @Override
+@@ -85,27 +91,29 @@
+     return getResources().getInteger(R.integer.call_recording_audio_source);
+   }
+ 
+-  private int getAudioFormatChoice() {
++  private SharedPreferences getPreferences() {
+     // This replicates PreferenceManager.getDefaultSharedPreferences, except
+     // that we need multi process preferences, as the pref is written in a separate
+     // process (com.android.dialer vs. com.android.incallui)
+     final String prefName = getPackageName() + "_preferences";
+-    final SharedPreferences prefs = createDeviceProtectedStorageContext()
++    return createDeviceProtectedStorageContext()
+             .getSharedPreferences(prefName, MODE_MULTI_PROCESS);
++  }
+ 
+-    try {
+-      String value = prefs.getString(getString(R.string.call_recording_format_key), null);
+-      if (value != null) {
++  private int getQuality() {
++    String value = getPreferences().getString(getString(R.string.call_recording_quality_key), null);
++    if (value != null) {
++      try {
+         return Integer.parseInt(value);
++      } catch (NumberFormatException e) {
++        // ignore and fall through
+       }
+-    } catch (NumberFormatException e) {
+-      // ignore and fall through
+     }
+-    return 0;
++    return getResources().getInteger(R.integer.call_recording_default_quality);
+   }
+ 
+   private synchronized boolean startRecordingInternal(String phoneNumber, long creationTime) {
+-    if (mMediaRecorder != null) {
++    if (mMediaRecorder != null || mAudioRecorder != null) {
+       if (DBG) {
+         Log.d(TAG, "Start called with recording in progress, stopping  current recording");
+       }
+@@ -118,92 +126,105 @@
+       return false;
+     }
+ 
+-    if (DBG) Log.d(TAG, "Starting recording");
+-
+-    mMediaRecorder = new MediaRecorder(getApplicationContext());
+-    try {
+-      int audioSource = getAudioSource();
+-      int formatChoice = getAudioFormatChoice();
+-      if (DBG) Log.d(TAG, "Creating media recorder with audio source " + audioSource);
+-      mMediaRecorder.setAudioSource(audioSource);
+-      mMediaRecorder.setOutputFormat(formatChoice == 0
+-          ? MediaRecorder.OutputFormat.AMR_WB : MediaRecorder.OutputFormat.MPEG_4);
+-      mMediaRecorder.setAudioEncoder(formatChoice == 0
+-          ? MediaRecorder.AudioEncoder.AMR_WB : MediaRecorder.AudioEncoder.AAC);
+-    } catch (IllegalStateException e) {
+-      Log.w(TAG, "Error initializing media recorder", e);
+-      mMediaRecorder.reset();
+-      mMediaRecorder.release();
+-      mMediaRecorder = null;
+-      return false;
+-    }
+-
+-    String fileName = generateFilename(phoneNumber);
+-    Uri uri = getContentResolver().insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+-            CallRecording.generateMediaInsertValues(fileName, creationTime));
++    int quality = getQuality();
++    if (DBG) Log.d(TAG, "Starting recording with quality " + quality);
+ 
++    String fileName = generateFilename(phoneNumber, quality);
++    Uri uri = null;
+     try {
+-      ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(uri, "w");
+-      if (pfd == null) {
+-        throw new IOException("Opening file for URI " + uri + " failed");
+-      }
+-      mMediaRecorder.setOutputFile(pfd.getFileDescriptor());
+-      mMediaRecorder.prepare();
+-      mMediaRecorder.start();
+-
+-      long mediaId = Long.parseLong(uri.getLastPathSegment());
++      uri = getContentResolver().insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
++          CallRecording.generateMediaInsertValues(fileName, creationTime));
++      if (uri == null) {
++        throw new IOException("Could not create " + fileName);
++      }
++      long mediaId = ContentUris.parseId(uri);
++      if (quality == QUALITY_SMALL) {
++        startMediaRecorder(uri);
++      } else {
++        startAudioRecorder(uri, quality);
++      }
+       mCurrentRecording = new CallRecording(phoneNumber, creationTime,
+               fileName, System.currentTimeMillis(), mediaId);
+       return true;
+-    } catch (IOException | IllegalStateException e) {
++    } catch (IOException | RuntimeException e) {
+       Log.w(TAG, "Could not start recording", e);
+-      getContentResolver().delete(uri, null, null);
+-    } catch (RuntimeException e) {
+-      getContentResolver().delete(uri, null, null);
+-      // only catch exceptions thrown by the MediaRecorder JNI code
+-      if (e.getMessage().indexOf("start failed") >= 0) {
+-        Log.w(TAG, "Could not start recording", e);
+-      } else {
+-        throw e;
++      if (uri != null) {
++        getContentResolver().delete(uri, null, null);
+       }
++      return false;
+     }
++  }
+ 
+-    mMediaRecorder.reset();
+-    mMediaRecorder.release();
+-    mMediaRecorder = null;
++  private ParcelFileDescriptor openFile(Uri uri, String mode) throws IOException {
++    ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(uri, mode);
++    if (pfd == null) {
++      throw new IOException("Opening file for URI " + uri + " failed");
++    }
++    return pfd;
++  }
++
++  private void startMediaRecorder(Uri uri) throws IOException {
++    MediaRecorder recorder = new MediaRecorder(getApplicationContext());
++    // MediaRecorder duplicates the file descriptor
++    try (ParcelFileDescriptor pfd = openFile(uri, "w")) {
++      recorder.setAudioSource(getAudioSource());
++      recorder.setOutputFormat(MediaRecorder.OutputFormat.AMR_WB);
++      recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AMR_WB);
++      recorder.setOutputFile(pfd.getFileDescriptor());
++      recorder.prepare();
++      recorder.start();
++      mMediaRecorder = recorder;
++    } finally {
++      if (mMediaRecorder == null) {
++        recorder.release();
++      }
++    }
++  }
+ 
+-    return false;
++  private void startAudioRecorder(Uri uri, int quality) throws IOException {
++    boolean stereo = getPreferences().getBoolean(
++        getString(R.string.call_recording_separate_voices_key), false);
++    CallAudioRecorder recorder = new CallAudioRecorder(
++        openFile(uri, "rw"), getAudioSource(), quality == QUALITY_LOSSLESS, stereo);
++    recorder.start();
++    mAudioRecorder = recorder;
+   }
+ 
+   private synchronized CallRecording stopRecordingInternal() {
+     CallRecording recording = mCurrentRecording;
+     if (DBG) Log.d(TAG, "Stopping current recording");
+-    if (mMediaRecorder != null) {
+-      boolean saved = true;
+-      try {
+-        mMediaRecorder.stop();
+-        mMediaRecorder.reset();
+-      } catch (RuntimeException e) {
+-        // stop() throws a plain RuntimeException if no audio was received yet, for example when
+-        // the call ends right after it was answered. The file is unusable in that case.
+-        Log.e(TAG, "Exception closing media recorder", e);
+-        saved = false;
+-      }
+-      mMediaRecorder.release();
++    if (mMediaRecorder == null && mAudioRecorder == null) {
++      return recording;
++    }
+ 
+-      Uri uri = ContentUris.withAppendedId(
+-          MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mCurrentRecording.mediaId);
+-      if (saved) {
+-        getContentResolver().update(uri, CallRecording.generateCompletedValues(), null, null);
++    boolean saved = true;
++    try {
++      if (mMediaRecorder != null) {
++        mMediaRecorder.stop();
+       } else {
+-        getContentResolver().delete(uri, null, null);
+-        recording = null;
++        mAudioRecorder.stop();
+       }
++    } catch (IOException | RuntimeException e) {
++      // MediaRecorder throws a plain RuntimeException if no audio was received yet, for example when
++      // the call ends right after it was answered. The file is unusable in that case.
++      Log.e(TAG, "Could not complete recording", e);
++      saved = false;
++    }
++    if (mMediaRecorder != null) {
++      mMediaRecorder.release();
++    }
++    mMediaRecorder = null;
++    mAudioRecorder = null;
++    mCurrentRecording = null;
+ 
+-      mMediaRecorder = null;
+-      mCurrentRecording = null;
++    Uri uri = ContentUris.withAppendedId(
++        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, recording.mediaId);
++    if (saved) {
++      getContentResolver().update(uri, CallRecording.generateCompletedValues(), null, null);
++      return recording;
+     }
+-    return recording;
++    getContentResolver().delete(uri, null, null);
++    return null;
+   }
+ 
+   @Override
+@@ -212,15 +233,15 @@
+     if (DBG) Log.d(TAG, "Destroying CallRecorderService");
+   }
+ 
+-  private String generateFilename(String number) {
++  private String generateFilename(String number, int quality) {
+     String timestamp = DATE_FORMAT.format(new Date());
+ 
+     if (TextUtils.isEmpty(number)) {
+       number = "unknown";
+     }
+ 
+-    int formatChoice = getAudioFormatChoice();
+-    String extension = formatChoice == 0 ? ".amr" : ".m4a";
++    String extension = quality == QUALITY_SMALL ? ".amr"
++        : quality == QUALITY_LOSSLESS ? ".wav" : ".m4a";
+     return number + "_" + timestamp + extension;
+   }
+ 
+--- /dev/null
++++ b/java/com/android/dialer/callrecord/res/drawable/call_recordings_select_all.xml
+@@ -0,0 +1,26 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  ~ Copyright (C) 2026 The Evolution X Project
++  ~
++  ~ Licensed under the Apache License, Version 2.0 (the "License");
++  ~ you may not use this file except in compliance with the License.
++  ~ You may obtain a copy of the License at
++  ~
++  ~      http://www.apache.org/licenses/LICENSE-2.0
++  ~
++  ~ Unless required by applicable law or agreed to in writing, software
++  ~ distributed under the License is distributed on an "AS IS" BASIS,
++  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  ~ See the License for the specific language governing permissions and
++  ~ limitations under the License.
++  -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:tint="?attr/colorControlNormal"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="@android:color/white"
++        android:pathData="M3,5h2L5,3c-1.1,0 -2,0.9 -2,2zM3,13h2v-2L3,11v2zM7,21h2v-2L7,19v2zM3,9h2L5,7L3,7v2zM13,3h-2v2h2L13,3zM19,3v2h2c0,-1.1 -0.9,-2 -2,-2zM5,21v-2L3,19c0,1.1 0.9,2 2,2zM3,17h2v-2L3,15v2zM9,3L7,3v2h2L9,3zM11,21h2v-2h-2v2zM19,13h2v-2h-2v2zM19,21c1.1,0 2,-0.9 2,-2h-2v2zM19,9h2L21,7h-2v2zM19,17h2v-2h-2v2zM15,21h2v-2h-2v2zM15,5h2L17,3h-2v2zM7,17h10L17,7L7,7v10zM9,9h6v6L9,15L9,9z" />
++</vector>
+--- /dev/null
++++ b/java/com/android/dialer/callrecord/res/drawable/call_recordings_share.xml
+@@ -0,0 +1,26 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  ~ Copyright (C) 2026 The Evolution X Project
++  ~
++  ~ Licensed under the Apache License, Version 2.0 (the "License");
++  ~ you may not use this file except in compliance with the License.
++  ~ You may obtain a copy of the License at
++  ~
++  ~      http://www.apache.org/licenses/LICENSE-2.0
++  ~
++  ~ Unless required by applicable law or agreed to in writing, software
++  ~ distributed under the License is distributed on an "AS IS" BASIS,
++  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  ~ See the License for the specific language governing permissions and
++  ~ limitations under the License.
++  -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:tint="?attr/colorControlNormal"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="@android:color/white"
++        android:pathData="M18,16.08c-0.76,0 -1.44,0.3 -1.96,0.77L8.91,12.7c0.05,-0.23 0.09,-0.46 0.09,-0.7s-0.04,-0.47 -0.09,-0.7l7.05,-4.11c0.54,0.5 1.25,0.81 2.04,0.81 1.66,0 3,-1.34 3,-3s-1.34,-3 -3,-3 -3,1.34 -3,3c0,0.24 0.04,0.47 0.09,0.7L8.04,9.81C7.5,9.31 6.79,9 6,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3c0.79,0 1.5,-0.31 2.04,-0.81l7.12,4.16c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.61 1.31,2.92 2.92,2.92 1.61,0 2.92,-1.31 2.92,-2.92s-1.31,-2.92 -2.92,-2.92z" />
++</vector>
+--- /dev/null
++++ b/java/com/android/dialer/callrecord/res/layout/call_recording_player.xml
+@@ -0,0 +1,69 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  ~ Copyright (C) 2026 The Evolution X Project
++  ~
++  ~ Licensed under the Apache License, Version 2.0 (the "License");
++  ~ you may not use this file except in compliance with the License.
++  ~ You may obtain a copy of the License at
++  ~
++  ~      http://www.apache.org/licenses/LICENSE-2.0
++  ~
++  ~ Unless required by applicable law or agreed to in writing, software
++  ~ distributed under the License is distributed on an "AS IS" BASIS,
++  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  ~ See the License for the specific language governing permissions and
++  ~ limitations under the License.
++  -->
++<merge xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:gravity="center_vertical"
++        android:orientation="horizontal">
++
++        <ImageButton
++            android:id="@+id/call_recording_player_play_pause"
++            android:layout_width="48dp"
++            android:layout_height="48dp"
++            android:background="?android:attr/selectableItemBackgroundBorderless" />
++
++        <LinearLayout
++            android:layout_width="0dp"
++            android:layout_height="wrap_content"
++            android:layout_weight="1"
++            android:orientation="vertical"
++            android:paddingHorizontal="8dp">
++
++            <TextView
++                android:id="@+id/call_recording_player_title"
++                style="@style/Dialer.TextAppearance.Primary.Ellipsize"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content" />
++
++            <TextView
++                android:id="@+id/call_recording_player_time"
++                style="@style/Dialer.TextAppearance.Secondary.Ellipsize"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content" />
++
++        </LinearLayout>
++
++        <ImageButton
++            android:id="@+id/call_recording_player_close"
++            android:layout_width="48dp"
++            android:layout_height="48dp"
++            android:background="?android:attr/selectableItemBackgroundBorderless"
++            android:contentDescription="@string/call_recordings_close_player"
++            android:src="@drawable/quantum_ic_close_vd_theme_24" />
++
++    </LinearLayout>
++
++    <SeekBar
++        android:id="@+id/call_recording_player_seek_bar"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:contentDescription="@string/call_recordings_position"
++        android:minHeight="32dp" />
++
++</merge>
+--- /dev/null
++++ b/java/com/android/dialer/callrecord/res/layout/call_recordings_activity.xml
+@@ -0,0 +1,51 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  ~ Copyright (C) 2026 The Evolution X Project
++  ~
++  ~ Licensed under the Apache License, Version 2.0 (the "License");
++  ~ you may not use this file except in compliance with the License.
++  ~ You may obtain a copy of the License at
++  ~
++  ~      http://www.apache.org/licenses/LICENSE-2.0
++  ~
++  ~ Unless required by applicable law or agreed to in writing, software
++  ~ distributed under the License is distributed on an "AS IS" BASIS,
++  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  ~ See the License for the specific language governing permissions and
++  ~ limitations under the License.
++  -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/call_recordings_frame"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:background="?android:attr/colorBackground"
++    android:orientation="vertical">
++
++    <FrameLayout
++        android:layout_width="match_parent"
++        android:layout_height="0dp"
++        android:layout_weight="1">
++
++        <androidx.recyclerview.widget.RecyclerView
++            android:id="@+id/call_recordings_list"
++            android:layout_width="match_parent"
++            android:layout_height="match_parent" />
++
++        <TextView
++            android:id="@+id/call_recordings_empty"
++            style="@style/Dialer.TextAppearance.Secondary"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:layout_gravity="center"
++            android:text="@string/call_recordings_empty"
++            android:visibility="gone" />
++
++    </FrameLayout>
++
++    <com.android.dialer.callrecord.CallRecordingPlayerView
++        android:id="@+id/call_recording_player"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:visibility="gone" />
++
++</LinearLayout>
+--- /dev/null
++++ b/java/com/android/dialer/callrecord/res/layout/call_recordings_day.xml
+@@ -0,0 +1,25 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  ~ Copyright (C) 2026 The Evolution X Project
++  ~
++  ~ Licensed under the Apache License, Version 2.0 (the "License");
++  ~ you may not use this file except in compliance with the License.
++  ~ You may obtain a copy of the License at
++  ~
++  ~      http://www.apache.org/licenses/LICENSE-2.0
++  ~
++  ~ Unless required by applicable law or agreed to in writing, software
++  ~ distributed under the License is distributed on an "AS IS" BASIS,
++  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  ~ See the License for the specific language governing permissions and
++  ~ limitations under the License.
++  -->
++<TextView xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/call_recording_title"
++    style="@style/Dialer.TextAppearance.SubHeader"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:accessibilityHeading="true"
++    android:paddingHorizontal="16dp"
++    android:paddingTop="16dp"
++    android:paddingBottom="4dp" />
+--- /dev/null
++++ b/java/com/android/dialer/callrecord/res/layout/call_recordings_item.xml
+@@ -0,0 +1,67 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  ~ Copyright (C) 2026 The Evolution X Project
++  ~
++  ~ Licensed under the Apache License, Version 2.0 (the "License");
++  ~ you may not use this file except in compliance with the License.
++  ~ You may obtain a copy of the License at
++  ~
++  ~      http://www.apache.org/licenses/LICENSE-2.0
++  ~
++  ~ Unless required by applicable law or agreed to in writing, software
++  ~ distributed under the License is distributed on an "AS IS" BASIS,
++  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  ~ See the License for the specific language governing permissions and
++  ~ limitations under the License.
++  -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:background="?android:attr/selectableItemBackground"
++    android:gravity="center_vertical"
++    android:minHeight="64dp"
++    android:orientation="horizontal"
++    android:paddingStart="16dp"
++    android:paddingEnd="4dp">
++
++    <!-- The whole row toggles it -->
++    <CheckBox
++        android:id="@+id/call_recording_checkbox"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_marginEnd="12dp"
++        android:background="@null"
++        android:clickable="false"
++        android:focusable="false"
++        android:visibility="gone" />
++
++    <LinearLayout
++        android:layout_width="0dp"
++        android:layout_height="wrap_content"
++        android:layout_weight="1"
++        android:orientation="vertical"
++        android:paddingVertical="8dp">
++
++        <TextView
++            android:id="@+id/call_recording_title"
++            style="@style/Dialer.TextAppearance.Primary.Ellipsize"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content" />
++
++        <TextView
++            android:id="@+id/call_recording_details"
++            style="@style/Dialer.TextAppearance.Secondary.Ellipsize"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content" />
++
++    </LinearLayout>
++
++    <ImageButton
++        android:id="@+id/call_recording_options"
++        android:layout_width="48dp"
++        android:layout_height="48dp"
++        android:background="?android:attr/selectableItemBackgroundBorderless"
++        android:contentDescription="@string/call_recordings_options"
++        android:src="@drawable/quantum_ic_more_vert_vd_theme_24" />
++
++</LinearLayout>
+--- /dev/null
++++ b/java/com/android/dialer/callrecord/res/menu/call_recordings_selection.xml
+@@ -0,0 +1,38 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  ~ Copyright (C) 2026 The Evolution X Project
++  ~
++  ~ Licensed under the Apache License, Version 2.0 (the "License");
++  ~ you may not use this file except in compliance with the License.
++  ~ You may obtain a copy of the License at
++  ~
++  ~      http://www.apache.org/licenses/LICENSE-2.0
++  ~
++  ~ Unless required by applicable law or agreed to in writing, software
++  ~ distributed under the License is distributed on an "AS IS" BASIS,
++  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  ~ See the License for the specific language governing permissions and
++  ~ limitations under the License.
++  -->
++<menu xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto">
++
++    <item
++        android:id="@+id/call_recordings_select_all"
++        android:icon="@drawable/call_recordings_select_all"
++        android:title="@string/select_all"
++        app:showAsAction="always" />
++
++    <item
++        android:id="@+id/call_recordings_share"
++        android:icon="@drawable/call_recordings_share"
++        android:title="@string/call_recordings_share"
++        app:showAsAction="always" />
++
++    <item
++        android:id="@+id/call_recordings_delete"
++        android:icon="@drawable/quantum_ic_delete_vd_theme_24"
++        android:title="@string/delete"
++        app:showAsAction="always" />
++
++</menu>
+--- a/java/com/android/dialer/callrecord/res/values/config.xml
++++ b/java/com/android/dialer/callrecord/res/values/config.xml
+@@ -20,4 +20,7 @@
+     <!-- 1 (MIC) for microphone audio source
+          4 (VOICE_CALL) for voice call uplink + downlink audio source (default) -->
+     <integer name="call_recording_audio_source">4</integer>
++    <!-- 0: AMR-WB, 1: AAC, 2: WAV -->
++    <integer name="call_recording_default_quality">1</integer>
++    <string name="call_recording_default_quality_value" translatable="false">1</string>
+ </resources>
+--- a/java/com/android/dialer/main/impl/MainSearchController.java
++++ b/java/com/android/dialer/main/impl/MainSearchController.java
+@@ -41,6 +41,7 @@
+ import com.android.dialer.app.calllog.CallLogActivity;
+ import com.android.dialer.app.settings.DialerSettingsActivity;
+ import com.android.dialer.callintent.CallInitiationType;
++import com.android.dialer.callrecord.CallRecordingsActivity;
+ import com.android.dialer.common.LogUtil;
+ import com.android.dialer.dialpadview.DialpadFragment;
+ import com.android.dialer.dialpadview.DialpadFragment.DialpadListener;
+@@ -465,6 +466,9 @@
+     } else if (menuItem.getItemId() == R.id.menu_call_history) {
+       final Intent intent = new Intent(activity, CallLogActivity.class);
+       activity.startActivity(intent);
++    } else if (menuItem.getItemId() == R.id.menu_call_recordings) {
++      activity.startActivity(new Intent(activity, CallRecordingsActivity.class));
++      return true;
+     } else if (menuItem.getItemId() == R.id.menu_helplines) {
+       activity.startActivity(new Intent(activity, HelplineActivity.class));
+     }
+--- a/java/com/android/dialer/main/impl/toolbar/res/menu/main_menu.xml
++++ b/java/com/android/dialer/main/impl/toolbar/res/menu/main_menu.xml
+@@ -24,6 +24,10 @@
+       app:showAsAction="collapseActionView"/>
+ 
+   <item
++      android:id="@+id/menu_call_recordings"
++      android:title="@string/call_recordings_title"/>
++
++  <item
+       android:id="@+id/clear_frequents"
+       android:title="@string/menu_clear_frequents"
+       app:showAsAction="collapseActionView"
