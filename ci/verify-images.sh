@@ -192,6 +192,12 @@ fi
 [ -s "$PRODUCT_OUT/system_ext/lib64/libqccdme.so" ] \
     || fail "system_ext/lib64/libqccdme.so missing from build output -- QCC cannot download GPS (XTRA) assistance data"
 
+# --------------------------------------------------------------------- BCR
+# Basic Call Recorder must not ship: the dialer records calls itself.
+bcr="$(find "$PRODUCT_OUT"/{product,system,system_ext} \( -iname 'bcr.apk' -o -iname '*chiller3*' \) -print 2>/dev/null
+       grep -rl 'com\.chiller3\.bcr' "$PRODUCT_OUT/product/etc" "$PRODUCT_OUT"/installed-files-product.txt 2>/dev/null)"
+[ -z "$bcr" ] || fail "Basic Call Recorder is in the build output: $(echo $bcr)"
+
 # ------------------------------------------------------------------ staleness
 # Nothing staged into the module dirs may be newer than the image that is
 # supposed to contain it. A newer staged module means the kernel recipe ran

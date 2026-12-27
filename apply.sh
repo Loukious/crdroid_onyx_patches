@@ -117,6 +117,7 @@ declare -A PROJECT=(
     [system_sepolicy]="system/sepolicy"
     [system_vold]="system/vold"
     [system_security]="system/security"
+    [vendor_extras]="vendor/extras"
     [vendor_gms]="vendor/gms"
     [vendor_lineage]="vendor/lineage"
     [vendor_qcom_opensource_interfaces]="vendor/qcom/opensource/interfaces"

@@ -1,0 +1,12 @@
+--- a/lineage_onyx.mk
++++ b/lineage_onyx.mk
+@@ -10,6 +10,9 @@
+ # Use the Qualcomm Wi-Fi Display stack from the vendor tree, not hardware/lineage/wfd.
+ TARGET_PROVIDES_WFD := true
+ 
++# The dialer records calls itself, so leave out Basic Call Recorder.
++TARGET_INCLUDE_BCR := false
++
+ # Inherit some common PixelOS stuff.
+ $(call inherit-product, vendor/lineage/config/common_full_phone.mk)
+ TARGET_SCREEN_WIDTH := 1080
