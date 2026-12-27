@@ -1,0 +1,15 @@
+Keep the "Select USB mode" popup off by default.
+
+Evolution X turns it on. A stray tap on it can share files with the USB host.
+
+--- a/res/xml/evolution_settings_miscellaneous.xml
++++ b/res/xml/evolution_settings_miscellaneous.xml
+@@ -177,7 +177,7 @@
+             android:key="usb_mode_picker_enabled"
+             android:title="@string/usb_mode_picker_enabled_title"
+             android:summary="@string/usb_mode_picker_enabled_summary"
+-            android:defaultValue="true" />
++            android:defaultValue="false" />
+ 
+         <org.evolution.settings.preferences.GlobalSettingSwitchPreference
+             android:key="no_storage_restrict"

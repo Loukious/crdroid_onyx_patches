@@ -45,23 +45,11 @@ onto QPR2, so conflicts were resolved as 3-way merges. Notable adaptations:
 - `device_xiaomi_onyx/0036`: leaves out Basic Call Recorder, which Evolution X adds by default through
   `vendor/lineage/config/telephony.mk`. `scripts/vendor_extras/0001` deletes the prebuilt after every
   sync, and `ci/verify-images.sh` refuses a build that still contains it.
-- `frameworks_base/0023`: QPR2 draws the lock screen with new Compose code that ignored the
-  earlier fix, so Now Playing went back under the fingerprint sensor and was cut off. It also ignored
-  `keyguard_indication_margin_bottom`, so the charging message was drawn below the sensor.
-- `frameworks_base/0024`: battery text on the highlighted Quick Settings chip was white on white.
-- `frameworks_base/0025`: the clock in the separate notification panel only updated while the lock
-  screen was showing.
-- `frameworks_base/0026`: the notifications half of the combined shade ignored the shade color
-  style and always used a wallpaper color.
-- `frameworks_base/0027`, `packages_apps_Evolver/0003`: the clock seconds switch wrote Evolution X's
-  own key, which the QPR2 status bar clock does not read. Everything now uses AOSP's `clock_seconds`.
 - `frameworks_base/0028`, `packages_apps_Settings/0005`, `packages_apps_Evolver/0004`: the combined
   (classic) shade is the default. Separate panels stay available in Settings, and a saved choice is
   kept.
-- `frameworks_base/0029`, `packages_apps_Evolver/0005`: the "Select USB mode" popup is off by default,
-  as a stray tap on it can share files with the USB host. Evolver > Miscellaneous turns it on.
-- `frameworks_base/0030`: apps in the private compute sandbox, like Android System Intelligence, were
-  not told about removed apps, so launcher search kept an empty result for them until a reboot.
+- `frameworks_base/0029`, `packages_apps_Evolver/0005`: keep the "Select USB mode" popup off by default,
+  as a stray tap on it can share files with the USB host. Evolution X turns it on.
 - `frameworks_base/0031`: taps on list items ran twice, 64 ms apart. Evolution X ported a crDroid commit
   without the earlier change it depends on.
 - `vendor_gms/0003` and [its builder](tools/onyx-launcher-recents/README.md): the Recents app menu of
@@ -72,9 +60,6 @@ onto QPR2, so conflicts were resolved as 3-way merges. Notable adaptations:
 - `device_xiaomi_onyx/0035`: compressed swap uses lz4, which decompresses about 27% faster here than
   lzo-rle for 7% more space, and lazy RCU is enabled to batch kernel callbacks while idle. The GKI
   builds lazy RCU in but leaves it off, for the device to enable on the kernel command line.
-- `frameworks_libs_systemui/0001`: the motion engine counted a spring's velocity twice when its
-  rules change on every frame, as they do while Quick Settings scrolls. At 120 Hz the value grew
-  without bound, so tiles at the bottom edge flickered between hidden and full size.
 - `packages_apps_LunarisDolby/0001`: Material 3 1.5 API changes. The upstream `17.0` branch
   is a redesign that still has one of them.
 - `hardware_qcom-caf_sm8750_display_core/0001`, `hardware_xiaomi/0002`: includes that libc++

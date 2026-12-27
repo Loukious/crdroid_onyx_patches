@@ -1,0 +1,17 @@
+Keep the "Select USB mode" popup off by default.
+
+Evolution X turns it on. A stray tap on it can share files with the USB host.
+
+diff --git a/packages/SystemUI/src/com/android/systemui/usb/UsbModePickerDialogDelegate.kt b/packages/SystemUI/src/com/android/systemui/usb/UsbModePickerDialogDelegate.kt
+index 26b228ef28c8..a486c6ad60f1 100644
+--- a/packages/SystemUI/src/com/android/systemui/usb/UsbModePickerDialogDelegate.kt
++++ b/packages/SystemUI/src/com/android/systemui/usb/UsbModePickerDialogDelegate.kt
+@@ -127,7 +127,7 @@ class UsbModePickerDialogDelegate @Inject constructor(
+         Settings.Secure.getIntForUser(
+             context.contentResolver,
+             SETTING_ENABLED,
+-            1,
++            0,
+             UserHandle.USER_CURRENT,
+         ) != 0
+ 
