@@ -1,4 +1,13 @@
-Add recording quality, separate voices and a list of recordings with a player.
+Record calls automatically, and add a quality setting, separate voices and a list of recordings.
+
+Automatic recording is ported from crDroid's dialer (branch 17.0), which starts from the same Lineage
+commit:
+  1c24f1f8f Autostart call recording implementation (ishland)
+  46da116b8 Dialer: Enable auto call recording for all (Pranav Vashi)
+  2deb4b4c1 Dialer: Respect manual stop for call recording autostart (Pranav Vashi)
+
+Local changes to it: finish the recording when the caller's number is hidden, don't start on video
+calls or before the first unlock, and drop the file when a call ends before any audio was recorded.
 
 --- a/AndroidManifest.xml
 +++ b/AndroidManifest.xml
@@ -15,12 +24,30 @@ Add recording quality, separate voices and a list of recordings with a player.
              android:name="com.android.dialer.app.AccountSelectionActivity"
              android:exported="false"
              android:theme="@style/TransparentTheme" />
---- a/java/com/android/dialer/app/res/values/cr_strings.xml
+--- /dev/null
 +++ b/java/com/android/dialer/app/res/values/cr_strings.xml
-@@ -19,4 +19,48 @@
-     <!-- Call recording -->
-     <string name="call_recording_autostart_key" translatable="false">call_recording_autostart</string>
-     <string name="call_recording_autostart_title">Record calls automatically</string>
+@@ -0,0 +1,66 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2016-2024 crDroid Android Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
++
++    <!-- Call recording -->
++    <string name="call_recording_autostart_key" translatable="false">call_recording_autostart</string>
++    <string name="call_recording_autostart_title">Record calls automatically</string>
 +    <string name="call_recording_quality_key" translatable="false">call_recording_quality</string>
 +    <string name="call_recording_quality_title">Recording quality</string>
 +    <string name="call_recording_quality_small">Small (AMR-WB, mono)</string>
@@ -65,10 +92,19 @@ Add recording quality, separate voices and a list of recordings with a player.
 +        <item>1</item>
 +        <item>2</item>
 +    </string-array>
- </resources>
++</resources>
 --- a/java/com/android/dialer/app/res/xml/sound_settings.xml
 +++ b/java/com/android/dialer/app/res/xml/sound_settings.xml
-@@ -83,12 +83,12 @@
+@@ -2,7 +2,7 @@
+ 
+ <!--
+   ~ Copyright (C) 2014 The Android Open Source Project
+-  ~ Copyright (C) 2023 The LineageOS Project
++  ~ Copyright (C) 2023-2024 The LineageOS Project
+   ~
+   ~ Licensed under the Apache License, Version 2.0 (the "License");
+   ~ you may not use this file except in compliance with the License.
+@@ -83,12 +83,27 @@
          app:iconSpaceReserved="false">
  
          <ListPreference
@@ -83,13 +119,13 @@ Add recording quality, separate voices and a list of recordings with a player.
              android:summary="%s"
 -            android:title="@string/call_recording_format"
 +            android:title="@string/call_recording_quality_title"
-             app:iconSpaceReserved="false" />
- 
-         <SwitchPreferenceCompat
-@@ -96,6 +96,16 @@
-             android:key="@string/call_recording_autostart_key"
-             android:title="@string/call_recording_autostart_title" />
- 
++            app:iconSpaceReserved="false" />
++
++        <SwitchPreferenceCompat
++            android:defaultValue="false"
++            android:key="@string/call_recording_autostart_key"
++            android:title="@string/call_recording_autostart_title" />
++
 +        <SwitchPreferenceCompat
 +            android:defaultValue="false"
 +            android:key="@string/call_recording_separate_voices_key"
@@ -98,14 +134,20 @@ Add recording quality, separate voices and a list of recordings with a player.
 +        <Preference
 +            android:key="@string/call_recordings_key"
 +            android:title="@string/call_recordings_title"
-+            app:iconSpaceReserved="false" />
-+
-     </PreferenceCategory>
+             app:iconSpaceReserved="false" />
  
- </PreferenceScreen>
+     </PreferenceCategory>
 --- a/java/com/android/dialer/app/settings/SoundSettingsFragment.java
 +++ b/java/com/android/dialer/app/settings/SoundSettingsFragment.java
-@@ -47,6 +47,7 @@
+@@ -24,6 +24,7 @@
+ import android.app.NotificationManager;
+ import android.content.Context;
+ import android.content.Intent;
++import android.content.SharedPreferences;
+ import android.media.RingtoneManager;
+ import android.net.Uri;
+ import android.os.Bundle;
+@@ -46,12 +47,15 @@
  import androidx.preference.SwitchPreferenceCompat;
  
  import com.android.dialer.R;
@@ -113,19 +155,38 @@ Add recording quality, separate voices and a list of recordings with a player.
  import com.android.dialer.callrecord.impl.CallRecorderService;
  import com.android.dialer.util.SettingsUtil;
  
-@@ -96,6 +97,8 @@
+ public class SoundSettingsFragment extends PreferenceFragmentCompat
+     implements Preference.OnPreferenceChangeListener {
+ 
++  private static final String KEY_RECORDING_WARNING_PRESENTED = "recording_warning_presented";
++
+   private static final int NO_DTMF_TONE = 0;
+   private static final int PLAY_DTMF_TONE = 1;
+ 
+@@ -92,6 +96,9 @@
+   private SwitchPreferenceCompat playDtmfTone;
    private ListPreference dtmfToneLength;
    private SwitchPreferenceCompat enableDndInCall;
-   private SwitchPreferenceCompat callRecordAutostart;
++  private SwitchPreferenceCompat callRecordAutostart;
 +  private ListPreference callRecordQuality;
 +  private SwitchPreferenceCompat callRecordSeparateVoices;
  
    private NotificationManager notificationManager;
  
-@@ -168,10 +171,26 @@
+@@ -118,6 +125,7 @@
+     playDtmfTone = findPreference(context.getString(R.string.play_dtmf_preference_key));
+     dtmfToneLength = findPreference(context.getString(R.string.dtmf_tone_length_preference_key));
+     enableDndInCall = findPreference("incall_enable_dnd");
++    callRecordAutostart = findPreference(context.getString(R.string.call_recording_autostart_key));
+ 
+     if (hasVibrator()) {
+       vibrateWhenRinging.setOnPreferenceChangeListener(this);
+@@ -161,10 +169,28 @@
+     if (!CallRecorderService.isEnabled(getActivity())) {
+       getPreferenceScreen().removePreference(
                findPreference(context.getString(R.string.call_recording_category_key)));
-     } else {
-       callRecordAutostart.setOnPreferenceChangeListener(this);
++    } else {
++      callRecordAutostart.setOnPreferenceChangeListener(this);
 +      callRecordQuality = findPreference(context.getString(R.string.call_recording_quality_key));
 +      callRecordQuality.setOnPreferenceChangeListener(this);
 +      callRecordSeparateVoices =
@@ -149,16 +210,39 @@ Add recording quality, separate voices and a list of recordings with a player.
    @Override
    public void onResume() {
      super.onResume();
-@@ -234,6 +253,8 @@
+@@ -227,6 +253,31 @@
          // At this time, it is unknown whether the user granted the permission
          return false;
        }
 +    } else if (preference == callRecordQuality) {
 +      updateSeparateVoices((String) objValue);
-     } else if (preference == callRecordAutostart) {
-       boolean newValue = (Boolean) objValue;
-       if (newValue) {
-@@ -279,6 +300,9 @@
++    } else if (preference == callRecordAutostart) {
++      boolean newValue = (Boolean) objValue;
++      if (newValue) {
++        final SharedPreferences prefs =
++                getPreferenceManager().getDefaultSharedPreferences(getContext());
++        boolean warningPresented = prefs.getBoolean(KEY_RECORDING_WARNING_PRESENTED, false);
++        if (!warningPresented) {
++          new AlertDialog.Builder(getActivity())
++                  .setTitle(R.string.recording_warning_title)
++                  .setMessage(R.string.recording_warning_text)
++                  .setPositiveButton(R.string.onscreenCallRecordText, (dialog, which) -> {
++                    prefs.edit()
++                            .putBoolean(KEY_RECORDING_WARNING_PRESENTED, true)
++                            .apply();
++                    callRecordAutostart.setChecked(true);
++                  })
++                  .setNegativeButton(android.R.string.cancel, null)
++                  .show();
++
++          // At this time, it is unknown whether the user granted the permission
++          return false;
++        }
++      }
+     }
+     return true;
+   }
+@@ -249,6 +300,9 @@
            getActivity().getContentResolver(),
            Settings.System.DTMF_TONE_WHEN_DIALING,
            playDtmfTone.isChecked() ? PLAY_DTMF_TONE : NO_DTMF_TONE);
@@ -1663,14 +1747,18 @@ Add recording quality, separate voices and a list of recordings with a player.
        if (DBG) {
          Log.d(TAG, "Start called with recording in progress, stopping  current recording");
        }
-@@ -118,92 +126,105 @@
+@@ -118,83 +126,105 @@
        return false;
      }
  
 -    if (DBG) Log.d(TAG, "Starting recording");
--
++    int quality = getQuality();
++    if (DBG) Log.d(TAG, "Starting recording with quality " + quality);
+ 
 -    mMediaRecorder = new MediaRecorder(getApplicationContext());
--    try {
++    String fileName = generateFilename(phoneNumber, quality);
++    Uri uri = null;
+     try {
 -      int audioSource = getAudioSource();
 -      int formatChoice = getAudioFormatChoice();
 -      if (DBG) Log.d(TAG, "Creating media recorder with audio source " + audioSource);
@@ -1690,12 +1778,8 @@ Add recording quality, separate voices and a list of recordings with a player.
 -    String fileName = generateFilename(phoneNumber);
 -    Uri uri = getContentResolver().insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
 -            CallRecording.generateMediaInsertValues(fileName, creationTime));
-+    int quality = getQuality();
-+    if (DBG) Log.d(TAG, "Starting recording with quality " + quality);
- 
-+    String fileName = generateFilename(phoneNumber, quality);
-+    Uri uri = null;
-     try {
+-
+-    try {
 -      ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(uri, "w");
 -      if (pfd == null) {
 -        throw new IOException("Opening file for URI " + uri + " failed");
@@ -1780,32 +1864,20 @@ Add recording quality, separate voices and a list of recordings with a player.
      CallRecording recording = mCurrentRecording;
      if (DBG) Log.d(TAG, "Stopping current recording");
 -    if (mMediaRecorder != null) {
--      boolean saved = true;
 -      try {
--        mMediaRecorder.stop();
--        mMediaRecorder.reset();
--      } catch (RuntimeException e) {
--        // stop() throws a plain RuntimeException if no audio was received yet, for example when
--        // the call ends right after it was answered. The file is unusable in that case.
--        Log.e(TAG, "Exception closing media recorder", e);
--        saved = false;
--      }
--      mMediaRecorder.release();
 +    if (mMediaRecorder == null && mAudioRecorder == null) {
 +      return recording;
 +    }
- 
--      Uri uri = ContentUris.withAppendedId(
--          MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mCurrentRecording.mediaId);
--      if (saved) {
--        getContentResolver().update(uri, CallRecording.generateCompletedValues(), null, null);
++
 +    boolean saved = true;
 +    try {
 +      if (mMediaRecorder != null) {
-+        mMediaRecorder.stop();
-       } else {
--        getContentResolver().delete(uri, null, null);
--        recording = null;
+         mMediaRecorder.stop();
+-        mMediaRecorder.reset();
+-        mMediaRecorder.release();
+-      } catch (IllegalStateException e) {
+-        Log.e(TAG, "Exception closing media recorder", e);
++      } else {
 +        mAudioRecorder.stop();
        }
 +    } catch (IOException | RuntimeException e) {
@@ -1821,12 +1893,15 @@ Add recording quality, separate voices and a list of recordings with a player.
 +    mAudioRecorder = null;
 +    mCurrentRecording = null;
  
--      mMediaRecorder = null;
--      mCurrentRecording = null;
+-      Uri uri = ContentUris.withAppendedId(
+-          MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mCurrentRecording.mediaId);
 +    Uri uri = ContentUris.withAppendedId(
 +        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, recording.mediaId);
 +    if (saved) {
-+      getContentResolver().update(uri, CallRecording.generateCompletedValues(), null, null);
+       getContentResolver().update(uri, CallRecording.generateCompletedValues(), null, null);
+-
+-      mMediaRecorder = null;
+-      mCurrentRecording = null;
 +      return recording;
      }
 -    return recording;
@@ -1835,7 +1910,7 @@ Add recording quality, separate voices and a list of recordings with a player.
    }
  
    @Override
-@@ -212,15 +233,15 @@
+@@ -203,15 +233,15 @@
      if (DBG) Log.d(TAG, "Destroying CallRecorderService");
    }
  
@@ -2220,3 +2295,186 @@ Add recording quality, separate voices and a list of recordings with a player.
        android:id="@+id/clear_frequents"
        android:title="@string/menu_clear_frequents"
        app:showAsAction="collapseActionView"
+--- a/java/com/android/incallui/call/CallRecorder.java
++++ b/java/com/android/incallui/call/CallRecorder.java
+@@ -1,6 +1,6 @@
+ /*
+  * Copyright (C) 2014 The CyanogenMod Project
+- * Copyright (C) 2023 The LineageOS Project
++ * Copyright (C) 2023-2024 The LineageOS Project
+  *
+  * Licensed under the Apache License, Version 2.0 (the "License");
+  * you may not use this file except in compliance with the License.
+@@ -21,15 +21,20 @@
+ import android.content.Context;
+ import android.content.Intent;
+ import android.content.ServiceConnection;
++import android.content.SharedPreferences;
+ import android.content.res.XmlResourceParser;
+ import android.os.Handler;
+ import android.os.IBinder;
+ import android.os.Looper;
+ import android.os.RemoteException;
++import android.os.UserManager;
+ import android.text.TextUtils;
+ import android.util.Log;
++import android.util.Pair;
+ import android.widget.Toast;
+ 
++import androidx.annotation.Nullable;
++
+ import com.android.dialer.R;
+ import com.android.dialer.callrecord.CallRecording;
+ import com.android.dialer.callrecord.CallRecordingDataStore;
+@@ -65,6 +70,8 @@
+   private Context context;
+   private boolean initialized = false;
+   private ICallRecorderService service = null;
++  private Pair<String, Long> pendingRecordLaunch = null;
++  private String autostartedCallId = null;
+ 
+   private final HashSet<RecordingProgressListener> progressListeners = new HashSet<>();
+   private final Handler handler = new Handler(Looper.getMainLooper());
+@@ -73,6 +80,11 @@
+     @Override
+     public void onServiceConnected(ComponentName name, IBinder service) {
+       CallRecorder.this.service = ICallRecorderService.Stub.asInterface(service);
++      Pair<String, Long> pending = CallRecorder.this.pendingRecordLaunch;
++      if (pending != null) {
++        CallRecorder.this.startRecording(pending.first, pending.second);
++        CallRecorder.this.pendingRecordLaunch = null;
++      }
+     }
+ 
+     @Override
+@@ -125,12 +137,16 @@
+   private void uninitialize() {
+     if (initialized) {
+       context.unbindService(connection);
++      service = null;
++      pendingRecordLaunch = null;
++      autostartedCallId = null;
+       initialized = false;
+     }
+   }
+ 
+   public boolean startRecording(final String phoneNumber, final long creationTime) {
+     if (service == null) {
++      pendingRecordLaunch = Pair.create(phoneNumber, creationTime);
+       return false;
+     }
+ 
+@@ -179,6 +195,7 @@
+   }
+ 
+   public void finishRecording() {
++    pendingRecordLaunch = null;
+     if (service != null) {
+       try {
+         final CallRecording recording = service.stopRecording();
+@@ -220,28 +237,59 @@
+ 
+   @Override
+   public void onCallListChange(final CallList callList) {
+-    if (!initialized && callList.getActiveCall() != null) {
++    DialerCall activeCall = callList.getActiveCall();
++    if (!initialized && activeCall != null) {
+       // we'll come here if this is the first active call
+       initialize();
++      maybeAutostartRecording(activeCall);
+     } else {
+-      // we can come down this branch to resume a call that was on hold
+-      CallRecording active = getActiveRecording();
+-      if (active != null) {
+-        DialerCall call =
+-            callList.getCallWithStateAndNumber(DialerCallState.ONHOLD, active.phoneNumber);
+-        if (call != null) {
+-          // The call associated with the active recording has been placed
+-          // on hold, so stop the recording.
+-          finishRecording();
++      boolean recording = hasActiveOrPendingRecording();
++      String activePhoneNumber = getActiveRecordingPhoneNumber();
++      if (activeCall != null) {
++        if (!recording || !TextUtils.equals(activeCall.getNumber(), activePhoneNumber)) {
++          // the call is replaced by another one
++          if (recording) {
++            finishRecording();
++          }
++          maybeAutostartRecording(activeCall);
++        }
++      } else {
++        // the active call disappeared
++        if (recording) {
++          DialerCall call =
++                  callList.getCallWithStateAndNumber(DialerCallState.ONHOLD, activePhoneNumber);
++          if (call != null) {
++            // The call associated with the active recording has been placed
++            // on hold, so stop the recording.
++            finishRecording();
++            autostartedCallId = null;
++          }
+         }
+       }
+     }
+   }
+ 
++  // The number is null for callers who hide it, so it can't tell whether a recording is running.
++  private boolean hasActiveOrPendingRecording() {
++    return getActiveRecording() != null || pendingRecordLaunch != null;
++  }
++
++  @Nullable
++  private String getActiveRecordingPhoneNumber() {
++    String activePhoneNumber = null;
++    CallRecording activeRecording = getActiveRecording();
++    if (activeRecording != null) {
++      activePhoneNumber = activeRecording.phoneNumber;
++    } else if (pendingRecordLaunch != null) {
++      activePhoneNumber = pendingRecordLaunch.first;
++    }
++    return activePhoneNumber;
++  }
++
+   @Override
+   public void onDisconnect(final DialerCall call) {
+-    CallRecording active = getActiveRecording();
+-    if (active != null && TextUtils.equals(call.getNumber(), active.phoneNumber)) {
++    if (hasActiveOrPendingRecording()
++        && TextUtils.equals(call.getNumber(), getActiveRecordingPhoneNumber())) {
+       // finish the current recording if the call gets disconnected
+       finishRecording();
+     }
+@@ -331,4 +379,33 @@
+         parser.close();
+     }
+   }
++
++  private void maybeAutostartRecording(DialerCall call) {
++    // Autostart once per call so a manual stop is respected
++    if (TextUtils.equals(call.getId(), autostartedCallId) || !isCallRecordAutostart()) {
++      return;
++    }
++    // Same conditions as the record button: recordings are saved to shared storage, which is not
++    // available before the first unlock, and video calls can't be recorded.
++    if (call.isVideoCall() || !context.getSystemService(UserManager.class).isUserUnlocked()) {
++      return;
++    }
++    autostartedCallId = call.getId();
++    startRecording(call.getNumber(), call.getCreationTimeMillis());
++  }
++
++  private boolean isCallRecordAutostart() {
++    if (!isEnabled()) {
++      return false;
++    }
++
++    // This replicates PreferenceManager.getDefaultSharedPreferences, except
++    // that we need multi process preferences, as the pref is written in a separate
++    // process (com.android.dialer vs. com.android.incallui)
++    final String prefName = context.getPackageName() + "_preferences";
++    final SharedPreferences prefs = context.createDeviceProtectedStorageContext()
++            .getSharedPreferences(prefName, Context.MODE_MULTI_PROCESS);
++
++    return prefs.getBoolean(context.getString(R.string.call_recording_autostart_key), false);
++  }
+ }

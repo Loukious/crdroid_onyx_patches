@@ -40,8 +40,8 @@ onto QPR2, so conflicts were resolved as 3-way merges. Notable adaptations:
   hides it unless the current network's country is on a built-in allow list.
 - `packages_apps_Dialer/0002`: automatic call recording, ported from crDroid's dialer. Evolution X uses
   Lineage's dialer, which never had it. Off by default; Dialer settings > Sounds and vibration turns it on.
-- `packages_apps_Dialer/0003`: recording quality (AMR-WB, AAC or WAV), optional stereo with one side of the
-  call per channel, and a list of all recordings by date.
+  Also adds recording quality (AMR-WB, AAC or WAV), optional stereo with one side of the call per channel,
+  and a list of all recordings with a player.
 - `device_xiaomi_onyx/0036`: leaves out Basic Call Recorder, which Evolution X adds by default through
   `vendor/lineage/config/telephony.mk`. `scripts/vendor_extras/0001` deletes the prebuilt after every
   sync, and `ci/verify-images.sh` refuses a build that still contains it.
