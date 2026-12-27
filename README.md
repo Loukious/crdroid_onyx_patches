@@ -62,6 +62,8 @@ onto QPR2, so conflicts were resolved as 3-way merges. Notable adaptations:
   as a stray tap on it can share files with the USB host. Evolver > Miscellaneous turns it on.
 - `frameworks_base/0030`: apps in the private compute sandbox, like Android System Intelligence, were
   not told about removed apps, so launcher search kept an empty result for them until a reboot.
+- `frameworks_base/0031`: taps on list items ran twice, 64 ms apart. Evolution X ported a crDroid commit
+  without the earlier change it depends on.
 - `vendor_gms/0003` and [its builder](tools/onyx-launcher-recents/README.md): the Recents app menu of
   Pixel Launcher can uninstall, lock, kill and open an app in a floating window.
 - `device_xiaomi_onyx/0034`: Android's performance hint sessions were not configured, so the power HAL

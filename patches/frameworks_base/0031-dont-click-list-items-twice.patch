@@ -1,0 +1,22 @@
+AbsListView: Don't click list items twice.
+
+"AbsListView: Do not let the pressed state reset cancel scrolling" (38c6da3d5f) was ported from
+crDroid, where "Optimize AbsListView to reduce click operation latency" had already removed the click
+from the pressed state reset. Without that change, every tap on a ListView or GridView item ran its
+click immediately and again 64 ms later, unless the data had changed in between.
+
+diff --git a/core/java/android/widget/AbsListView.java b/core/java/android/widget/AbsListView.java
+index 89ce35e605d4..16a34bc90d3c 100644
+--- a/core/java/android/widget/AbsListView.java
++++ b/core/java/android/widget/AbsListView.java
+@@ -4331,10 +4331,6 @@ public abstract class AbsListView extends AdapterView<ListAdapter> implements Te
+                                         }
+                                         child.setPressed(false);
+                                         setPressed(false);
+-                                        if (!mDataChanged && !mIsDetaching
+-                                                && isAttachedToWindow()) {
+-                                            performClick.run();
+-                                        }
+                                     }
+                                 };
+                                 postDelayed(mTouchModeReset,
