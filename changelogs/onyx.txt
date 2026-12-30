@@ -1,6 +1,29 @@
 Evolution X 17.0 — POCO F7 (onyx) — unofficial builds by Loukious
 https://github.com/Loukious/crave_aosp_builder/discussions
 
+2026-12-27 (12.6)
+- Update to Evolution X 12.6, based on Android 17 QPR2, with the
+  December 5 security patch level.
+- Update the kernel to Linux 6.18.70.
+- Phone app: record calls automatically (off by default), choose the
+  recording quality, record each side of the call on its own channel,
+  and list, play, share or delete recordings. The settings are in
+  Settings > Sounds and vibration. Basic Call Recorder is removed.
+- Pixel Launcher: the Recents app menu can uninstall, lock, kill or
+  open an app in a floating window.
+- Fix taps on list items running twice in some apps.
+- Fix launcher search showing an empty result for uninstalled apps.
+- Keep Now Playing and the charging message clear of the fingerprint
+  sensor.
+- Fix the notification shade clock and color, the clock seconds
+  switch, the battery text color and flickering Quick Settings tiles.
+- Restore GPS assistance downloads for a faster first fix.
+- Smoother animations under load, and faster compressed memory (lz4).
+- The combined notification shade is now the default. The "Select USB
+  mode" popup is off by default; turn it on in Evolver > Miscellaneous.
+- If you use ReZygisk, update it before installing. An old version
+  made an app crash on QPR2.
+
 2026-12-14 (12.5)
 - Sync latest Evolution X 12.5 platform and device sources.
 - Update the Balanced kernel to Linux 6.18.67 (with KernelSU Next + built-in SUSFS v2.4.0) and fix an arm-smmu-qcom deferred probe race.
