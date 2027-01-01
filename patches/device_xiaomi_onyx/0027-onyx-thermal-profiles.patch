@@ -1593,10 +1593,10 @@ index fc476ff..76cd24d 100644
 +
 +(typeattributeset new_objects (vendor_sysfs_onyx_thermal_profile))
 diff --git a/sepolicy/private/parts_app.te b/sepolicy/private/parts_app.te
-index 3fe54ed..588e055 100644
+index 3fe54ed..0b46eb8 100644
 --- a/sepolicy/private/parts_app.te
 +++ b/sepolicy/private/parts_app.te
-@@ -6,10 +6,21 @@ app_domain(parts_app)
+@@ -6,10 +6,23 @@ app_domain(parts_app)
  allow parts_app activity_service:service_manager find;
  allow parts_app activity_task_service:service_manager find;
  allow parts_app audio_service:service_manager find;
@@ -1607,6 +1607,8 @@ index 3fe54ed..588e055 100644
 +allow parts_app notification_service:service_manager find;
 +allow parts_app power_service:service_manager find;
 +allow parts_app telecom_service:service_manager find;
++# PowerManager cannot be created without the thermal service.
++allow parts_app thermal_service:service_manager find;
 +allow parts_app trust_service:service_manager find;
 +allow parts_app window_service:service_manager find;
  allow parts_app vendor_hal_displayfeature_xiaomi_service:service_manager find;
