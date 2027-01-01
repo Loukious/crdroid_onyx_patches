@@ -60,6 +60,9 @@ onto QPR2, so conflicts were resolved as 3-way merges. Notable adaptations:
 - `device_xiaomi_onyx/0035`: compressed swap uses lz4, which decompresses about 27% faster here than
   lzo-rle for 7% more space, and lazy RCU is enabled to batch kernel callbacks while idle. The GKI
   builds lazy RCU in but leaves it off, for the device to enable on the kernel command line.
+- `kernel_platform_kernel-6.18/0002`: turns off a camera debug-trace device that the vendor device tree
+  meant to disable, but wrote `static` instead of `status`. Harmless on 6.18, which never starts it;
+  Linux 7.3 does, and the phone resets while booting.
 - `packages_apps_LunarisDolby/0001`: Material 3 1.5 API changes. The upstream `17.0` branch
   is a redesign that still has one of them.
 - `hardware_qcom-caf_sm8750_display_core/0001`, `hardware_xiaomi/0002`: includes that libc++

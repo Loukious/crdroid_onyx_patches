@@ -1,0 +1,43 @@
+diff --git a/port/devicetrees.json b/port/devicetrees.json
+index 8cd93d7..c816039 100644
+--- a/port/devicetrees.json
++++ b/port/devicetrees.json
+@@ -60,7 +60,8 @@
+       "devicetrees/onyx-6.18-ipa-bus-cells.dts",
+       "devicetrees/onyx-6.18-sdam-cell-span.dts",
+       "devicetrees/onyx-6.18-scmi-sram-layout.dts",
+-      "devicetrees/onyx-6.18-cpuss-config-mmio.dts"
++      "devicetrees/onyx-6.18-cpuss-config-mmio.dts",
++      "devicetrees/onyx-7.3-titan-tpdm.dts"
+     ],
+     "tuna7.dtb": [
+       "devicetrees/onyx-6.18-cvp-bus-cells.dts",
+@@ -69,7 +70,8 @@
+       "devicetrees/onyx-6.18-ipa-bus-cells.dts",
+       "devicetrees/onyx-6.18-sdam-cell-span.dts",
+       "devicetrees/onyx-6.18-scmi-sram-layout.dts",
+-      "devicetrees/onyx-6.18-cpuss-config-mmio.dts"
++      "devicetrees/onyx-6.18-cpuss-config-mmio.dts",
++      "devicetrees/onyx-7.3-titan-tpdm.dts"
+     ],
+     "onyx-sm8735-overlay.dtbo": [
+       "devicetrees/onyx-6.18-shared-wcn-sw-ctrl.dts",
+diff --git a/port/devicetrees/onyx-7.3-titan-tpdm.dts b/port/devicetrees/onyx-7.3-titan-tpdm.dts
+new file mode 100644
+index 0000000..dcab327
+--- /dev/null
++++ b/port/devicetrees/onyx-7.3-titan-tpdm.dts
+@@ -0,0 +1,13 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/dts-v1/;
++/plugin/;
++
++/*
++ * The vendor tree says static = "disabled" here instead of status. Linux 6.18
++ * deferred this device forever because its trace NoC is disabled. 7.3 skips
++ * disabled endpoints, probes it, and the access to the unpowered camera block
++ * resets the SoC without a panic.
++ */
++&{/soc/tpdm@10a04000} {
++	status = "disabled";
++};
