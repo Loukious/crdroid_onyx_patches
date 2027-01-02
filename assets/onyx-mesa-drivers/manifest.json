@@ -1,8 +1,8 @@
 {
-  "version": "Turnip v2.9.2, OpenGL ES v0.9",
+  "version": "Turnip v2.9.3, OpenGL ES v0.9",
   "source": {
     "repository": "https://github.com/Loukious/mesa-turnip-onyx",
-    "vulkan": "cfae310dd0145ddc50335868b8120486155e3bcf (branch onyx-a825)",
+    "vulkan": "5612be77169b91f80f46a8d19c89348bb641e999 (branch onyx-a825)",
     "opengl": "44175d17f921e0613ea9416caef8a3b6c297b5f2 (branch onyx-gl)"
   },
   "files": {
@@ -53,7 +53,7 @@
       ]
     },
     "vulkan.adreno.so": {
-      "sha256": "145b89793b16aa28b5f60ce88cf95d3c9685345421f9488761f6cba11ca9f235",
+      "sha256": "633058fa6f811b2829bf4274bceb4cbc76d6cbb19cbaa41565972483dfa0eb45",
       "directory": "hw",
       "replaces": true,
       "shared_libs": [
