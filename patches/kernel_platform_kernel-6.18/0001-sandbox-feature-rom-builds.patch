@@ -33,7 +33,7 @@
 +                    manifest.write_text('{}')
 +                def run(command, **kwargs):
 +                    if str(self.source / 'port/build.py') in command:
-+                        self.assertEqual(command[command.index('--variant') + 1], 'balanced')
++                        self.assertEqual(command[command.index('--variant') + 1], 'default')
 +                        self.assertEqual('--cache-dir' in command, not features)
 +                        raise subprocess.CalledProcessError(1, command)
 +                with patch.object(build, 'recipe_key', return_value='recipe'), \
@@ -42,7 +42,7 @@
 +                     patch.object(build.subprocess, 'run', side_effect=run), \
 +                     patch.object(build, 'package') as package:
 +                    with self.assertRaises(subprocess.CalledProcessError):
-+                        build.build(self.source, self.output, self.root / 'workspace', 2, 4096, 'balanced')
++                        build.build(self.source, self.output, self.root / 'workspace', 2, 4096, 'default')
 +                    package.assert_not_called()
 +                self.assertEqual((self.output / 'previous').read_text(), 'preserve')
 +

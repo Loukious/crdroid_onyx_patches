@@ -87,7 +87,7 @@ addon. The source-build hook retains the private module copy for older LKM
 recipes; built-in recipes contain no such module. All regular driver symbol
 checks remain active.
 
-The native 6.18 ROM build uses the Balanced variant by default. The carried
+The native 6.18 ROM build uses the default variant. The carried
 kernel-adapter patch keeps feature builds in Kleaf sandbox mode and reuses the
 persistent Bazel output/action cache, avoiding the extra local Kbuild cache tree
 that previously consumed roughly 49 GiB. Legacy source builds retain their
