@@ -61,6 +61,10 @@ onto QPR2, so conflicts were resolved as 3-way merges. Notable adaptations:
 - `kernel_platform_kernel-6.18/0002`: turns off a camera debug-trace device that the vendor device tree
   meant to disable, but wrote `static` instead of `status`. Harmless on 6.18, which never starts it;
   Linux 7.3 does, and the phone resets while booting.
+- `external_selinux/0001`: Android checks the label of every file in `/data` at boot and remembers which
+  folders are done, but only if nothing at all failed. KernelSU module files always fail, so phones with
+  modules checked everything on every boot, which took 27 seconds with a NetHunter chroot. Now only the
+  folders that contain a failure are checked again.
 - `bionic/0002`: Evolution X's ROM hiding gave apps fixed device numbers (253:0 to 253:4) and device names
   for the system partitions. They contradict the mount list on phones that number them differently, which
   Native Detector reports as "Inconsistent Mount". Apps now get the real ones, and for a partition covered
@@ -315,6 +319,7 @@ patches/device_xiaomi_onyx/                   0001-vendor-extra-kernel-hook
                                               0025-enable-stock-auto-brightness
                                               0031-list-qcc-dme-engine
 patches/external_iw/                         0001-vendor-nested-data-option
+patches/external_selinux/                     0001-restorecon-digests-per-directory
 patches/external_wpa_supplicant_8/            0001-hostapd-ht40-minus-channels-169-177
 patches/frameworks_base/                      0001-gesture-navbar-space
                                               0003-secure-spaces-full-user-type
