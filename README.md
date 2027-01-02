@@ -50,8 +50,6 @@ onto QPR2, so conflicts were resolved as 3-way merges. Notable adaptations:
   kept.
 - `frameworks_base/0029`, `packages_apps_Evolver/0005`: keep the "Select USB mode" popup off by default,
   as a stray tap on it can share files with the USB host. Evolution X turns it on.
-- `frameworks_base/0031`: taps on list items ran twice, 64 ms apart. Evolution X ported a crDroid commit
-  without the earlier change it depends on.
 - `vendor_gms/0003` and [its builder](tools/onyx-launcher-recents/README.md): the Recents app menu of
   Pixel Launcher can uninstall, lock, kill and open an app in a floating window.
 - `device_xiaomi_onyx/0034`: Android's performance hint sessions were not configured, so the power HAL
@@ -72,6 +70,9 @@ onto QPR2, so conflicts were resolved as 3-way merges. Notable adaptations:
 - `hardware_qcom-caf_sm8750_display_core/0001`, `hardware_xiaomi/0002`: includes that libc++
   no longer pulls in indirectly.
 - `scripts/vendor_xiaomi_onyx/0001`: moves `libwfdservice` to audio common types V6.
+- `scripts/vendor_xiaomi_onyx/0006` and [its drivers](assets/onyx-mesa-drivers/README.md): Mesa's Vulkan
+  (Turnip) and OpenGL ES (freedreno) drivers replace Qualcomm's. OpenCL stays Qualcomm's. Remove the
+  KernelSU modules "Onyx Turnip Vulkan" and "Onyx Mesa OpenGL" before flashing, they would cover these.
 
 Retired because QPR2 contains or obsoletes them: `frameworks_base` `0012`, `0021`,
 `0022`; the audio HAL ACN mask patch; `vendor_xiaomi_onyx/0003` (V5 types); `packages_modules_Bluetooth/0002`
