@@ -1,0 +1,181 @@
+Hide USB debugging from third party apps with persist.adb.hidden.
+
+They read adb_enabled and adb_wifi_enabled as off and get a USB_STATE broadcast
+without adb. The auth socket of adbd has a new name, see packages/modules/adb.
+
+diff --git a/packages/SettingsProvider/src/com/android/providers/settings/SettingsProvider.java b/packages/SettingsProvider/src/com/android/providers/settings/SettingsProvider.java
+index 19587c6..087efcc 100644
+--- a/packages/SettingsProvider/src/com/android/providers/settings/SettingsProvider.java
++++ b/packages/SettingsProvider/src/com/android/providers/settings/SettingsProvider.java
+@@ -163,6 +163,7 @@ import java.util.HashSet;
+ import java.util.List;
+ import java.util.Map;
+ import java.util.Set;
++import java.util.concurrent.atomic.AtomicBoolean;
+ import java.util.regex.Pattern;
+ 
+ import javax.crypto.Mac;
+@@ -393,6 +394,11 @@ public class SettingsProvider extends ContentProvider {
+     @GuardedBy("mLock")
+     private SettingsRegistry mSettingsRegistry;
+ 
++    /** Whether debugging is hidden from third party apps, see UsbDeviceManager. */
++    private static final String ADB_HIDDEN_PROPERTY = "persist.adb.hidden";
++    private final AtomicBoolean mAdbHidden =
++            new AtomicBoolean(SystemProperties.getBoolean(ADB_HIDDEN_PROPERTY, false));
++
+     @GuardedBy("mLock")
+     private HandlerThread mHandlerThread;
+ 
+@@ -461,6 +467,7 @@ public class SettingsProvider extends ContentProvider {
+             registerBroadcastReceivers();
+             startWatchingUserRestrictionChanges();
+         });
++        SystemProperties.addChangeCallback(this::updateAdbHidden);
+         ServiceManager.addService("settings", new SettingsService(this));
+         ServiceManager.addService("device_config", new DeviceConfigService(this));
+         return true;
+@@ -470,6 +477,9 @@ public class SettingsProvider extends ContentProvider {
+     public Bundle call(String method, String name, Bundle args) {
+         final @CanBeCURRENT @UserIdInt int requestingUserId = getRequestingUserId(args);
+         final int callingDeviceId = getDeviceId();
++        if (Settings.CALL_METHOD_GET_GLOBAL.equals(method) && isAdbHiddenFromCaller(name)) {
++            return Bundle.forPair(Settings.NameValueTable.VALUE, "0");
++        }
+         if (method != null && method.startsWith("GET_")) {
+             String spoofed = getSpoofedValue(name);
+             if (spoofed != null) {
+@@ -649,6 +659,38 @@ public class SettingsProvider extends ContentProvider {
+         return null;
+     }
+ 
++    /**
++     * Whether the name is a debugging setting, debugging is hidden from apps and the caller is a
++     * third party app. Apps which may change the setting get the real value.
++     */
++    private boolean isAdbHiddenFromCaller(String name) {
++        if (!Global.ADB_ENABLED.equals(name) && !Global.ADB_WIFI_ENABLED.equals(name)) {
++            return false;
++        }
++        if (!SystemProperties.getBoolean(ADB_HIDDEN_PROPERTY, false)
++                || UserHandle.getAppId(Binder.getCallingUid()) < Process.FIRST_APPLICATION_UID
++                || getContext().checkCallingOrSelfPermission(
++                        Manifest.permission.WRITE_SECURE_SETTINGS)
++                        == PackageManager.PERMISSION_GRANTED) {
++            return false;
++        }
++        ApplicationInfo ai = getCallingApplicationInfoOrThrow();
++        return !ai.isSystemApp() && !ai.isSignedWithPlatformKey();
++    }
++
++    /** Called for a change of any system property. */
++    private void updateAdbHidden() {
++        boolean hidden = SystemProperties.getBoolean(ADB_HIDDEN_PROPERTY, false);
++        if (mAdbHidden.getAndSet(hidden) == hidden) {
++            return;
++        }
++        // Apps cache the values, make them ask again.
++        long key = makeKey(SETTINGS_TYPE_GLOBAL, UserHandle.USER_SYSTEM,
++                Context.DEVICE_ID_DEFAULT);
++        mSettingsRegistry.mGenerationRegistry.incrementGeneration(key, Global.ADB_ENABLED);
++        mSettingsRegistry.mGenerationRegistry.incrementGeneration(key, Global.ADB_WIFI_ENABLED);
++    }
++
+     private String getSpoofedValue(String name) {
+         if (UserHandle.getAppId(Binder.getCallingUid()) < Process.FIRST_APPLICATION_UID) {
+             return null;
+@@ -699,7 +741,8 @@ public class SettingsProvider extends ContentProvider {
+         }
+ 
+         if (args.name != null) {
+-            String spoofed = getSpoofedValue(args.name);
++            String spoofed = TABLE_GLOBAL.equals(args.table) && isAdbHiddenFromCaller(args.name)
++                    ? "0" : getSpoofedValue(args.name);
+             if (spoofed != null) {
+                 synchronized (mLock) {
+                     SettingsState state = mSettingsRegistry.getSettingsLocked(
+@@ -1654,7 +1697,8 @@ public class SettingsProvider extends ContentProvider {
+                 if (setting == null || setting.isNull()) {
+                     continue;
+                 }
+-                String value = getEffectiveValue(setting, sReadableGlobalSettingsWithRedactedValue);
++                String value = isAdbHiddenFromCaller(name) ? "0"
++                        : getEffectiveValue(setting, sReadableGlobalSettingsWithRedactedValue);
+                 appendSettingToCursor(result, String.valueOf(setting.getId()), setting.getName(),
+                         value, String.valueOf(setting.isValuePreservedInRestore()));
+             }
+diff --git a/services/core/java/com/android/server/adb/Adbd.java b/services/core/java/com/android/server/adb/Adbd.java
+index 781e2cf..faa2493 100644
+--- a/services/core/java/com/android/server/adb/Adbd.java
++++ b/services/core/java/com/android/server/adb/Adbd.java
+@@ -63,7 +63,8 @@ class Adbd {
+     @VisibleForTesting
+     static class AdbDebuggingThread extends Thread {
+         private static final int BUFFER_SIZE = 65536;
+-        private static final String ADBD_SOCKET = "adbd";
++        // Apps can list /dev/socket, so the name doesn't mention adbd. Keep in sync with adbd.rc.
++        private static final String ADBD_SOCKET = "usb_key_auth";
+ 
+         private LocalSocket mSocket;
+         private OutputStream mOutputStream;
+diff --git a/services/usb/java/com/android/server/usb/UsbDeviceManager.java b/services/usb/java/com/android/server/usb/UsbDeviceManager.java
+index 900b866..4626313 100644
+--- a/services/usb/java/com/android/server/usb/UsbDeviceManager.java
++++ b/services/usb/java/com/android/server/usb/UsbDeviceManager.java
+@@ -209,8 +209,15 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+     private static final int MSG_UPDATE_USB_SPEED = 22;
+     private static final int MSG_UPDATE_HAL_VERSION = 23;
+     private static final int MSG_USER_UNLOCKED_AFTER_BOOT = 24;
++    private static final int MSG_ADB_HIDDEN_CHANGED = 25;
+     private static final long FUNCTION_CTRL = 1 << 8;
+ 
++    /**
++     * Whether debugging is hidden from third party apps while it is on. A property and not a
++     * setting, as apps could read the setting. Also read by SettingsProvider.
++     */
++    private static final String ADB_HIDDEN_PROPERTY = "persist.adb.hidden";
++
+     // Delay for debouncing USB disconnects.
+     // We often get rapid connect/disconnect events when enabling USB functions,
+     // which need debouncing.
+@@ -687,6 +694,11 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+                     }
+                 }
+         );
++
++        SystemProperties.addChangeCallback(() -> {
++            mHandler.removeMessages(MSG_ADB_HIDDEN_CHANGED);
++            mHandler.sendEmptyMessage(MSG_ADB_HIDDEN_CHANGED);
++        });
+     }
+ 
+     UsbProfileGroupSettingsManager getCurrentSettings() {
+@@ -1422,6 +1434,14 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+         }
+ 
+         protected void updateUsbStateBroadcastIfNeeded(long functions) {
++            // Every app can read this broadcast. Report what it would be without adb.
++            if (SystemProperties.getBoolean(ADB_HIDDEN_PROPERTY, false)) {
++                functions &= ~UsbManager.FUNCTION_ADB;
++                if (functions == UsbManager.FUNCTION_NONE) {
++                    functions = UsbManager.FUNCTION_MTP;
++                }
++            }
++
+             // send a sticky broadcast containing current USB state
+             Intent intent = new Intent(UsbManager.ACTION_USB_STATE);
+             intent.addFlags(Intent.FLAG_RECEIVER_REPLACE_PENDING
+@@ -1950,6 +1970,13 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
+                     }
+                     break;
+                 }
++                case MSG_ADB_HIDDEN_CHANGED: {
++                    // Only sent again if it differs from the last one.
++                    if (mBootCompleted) {
++                        updateUsbStateBroadcastIfNeeded(getAppliedFunctions(mCurrentFunctions));
++                    }
++                    break;
++                }
+             }
+         }
+ 

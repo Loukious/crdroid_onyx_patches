@@ -1,0 +1,18 @@
+adbd_auth: Follow the new name of the auth socket in adbd.rc.
+
+diff --git a/libs/adbd_auth/adbd_auth.cpp b/libs/adbd_auth/adbd_auth.cpp
+index f0491a5..359f829 100644
+--- a/libs/adbd_auth/adbd_auth.cpp
++++ b/libs/adbd_auth/adbd_auth.cpp
+@@ -42,7 +42,10 @@ AdbdAuthContext::AdbdAuthContext(const AdbdAuthCallbacksV1* callbacks, std::opti
+   if (server_fd.has_value()) {
+     sock_fd_.reset(server_fd.value());
+   } else {
+-    sock_fd_.reset(android_get_control_socket("adbd"));
++    // "adbd" is the name in recovery.
++    int fd = android_get_control_socket("usb_key_auth");
++    if (fd == -1) fd = android_get_control_socket("adbd");
++    sock_fd_.reset(fd);
+   }
+ 
+   if (sock_fd_ == -1) {

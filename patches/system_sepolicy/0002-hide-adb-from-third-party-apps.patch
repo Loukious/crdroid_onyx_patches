@@ -1,0 +1,151 @@
+Keep the state of adb away from third party apps.
+
+init.svc.adbd, sys.usb.* and persist.sys.usb.config show whether USB debugging is on.
+persist.adb.hidden is the switch in Evolver for the rest.
+
+diff --git a/private/compat/202604/202604.ignore.cil b/private/compat/202604/202604.ignore.cil
+index 7a81ad6..680466d 100644
+--- a/private/compat/202604/202604.ignore.cil
++++ b/private/compat/202604/202604.ignore.cil
+@@ -5,6 +5,8 @@
+ (typeattribute new_objects)
+ (typeattributeset new_objects
+   ( new_objects
++    adb_hidden_prop
++    adbd_status_prop
+     cross_device_trust_service
+     multiuser_compliance_logger_service
+     wifi_soc_prop
+diff --git a/private/coredomain.te b/private/coredomain.te
+index cc54f4a..d21e780 100644
+--- a/private/coredomain.te
++++ b/private/coredomain.te
+@@ -23,7 +23,8 @@ get_prop(coredomain, surfaceflinger_color_prop)
+ get_prop(coredomain, systemsound_config_prop)
+ get_prop(coredomain, telephony_config_prop)
+ get_prop(coredomain, usb_config_prop)
+-get_prop(coredomain, usb_control_prop)
++# These values show whether USB debugging is on, which third party apps have no use for.
++get_prop({ coredomain -untrusted_app_all -isolated_app_all -ephemeral_app -sdk_sandbox_all -app_zygote }, usb_control_prop)
+ get_prop(coredomain, userspace_reboot_config_prop)
+ get_prop(coredomain, vold_config_prop)
+ get_prop(coredomain, vts_status_prop)
+diff --git a/private/domain.te b/private/domain.te
+index c27f354..ae0ab04 100644
+--- a/private/domain.te
++++ b/private/domain.te
+@@ -539,6 +539,8 @@ get_prop(domain, gwp_asan_prop)
+ get_prop(domain, hal_instrumentation_prop)
+ get_prop(domain, hw_timeout_multiplier_prop)
+ get_prop(domain, init_service_status_prop)
++# Third party apps have no use for the state of adbd.
++get_prop({ domain -untrusted_app_all -isolated_app_all -ephemeral_app -sdk_sandbox_all -app_zygote }, adbd_status_prop)
+ get_prop(domain, libc_debug_prop)
+ get_prop(domain, locale_prop)
+ get_prop(domain, logd_prop)
+diff --git a/private/file_contexts b/private/file_contexts
+index fe896f8..d4799de 100644
+--- a/private/file_contexts
++++ b/private/file_contexts
+@@ -194,6 +194,7 @@ define(`ODM_DLKM', `/odm_dlkm$1 $2
+ /dev/snd(/.*)?		u:object_r:audio_device:s0
+ /dev/socket(/.*)?	u:object_r:socket_device:s0
+ /dev/socket/adbd	u:object_r:adbd_socket:s0
++/dev/socket/usb_key_auth	u:object_r:adbd_socket:s0
+ /dev/socket/aconfigd_mainline	u:object_r:aconfigd_mainline_socket:s0
+ /dev/socket/aconfigd_system	u:object_r:aconfigd_socket:s0
+ /dev/socket/audioserver(/.*)?	u:object_r:audioserver_socket:s0
+diff --git a/private/property.te b/private/property.te
+index 124bb11..d557531 100644
+--- a/private/property.te
++++ b/private/property.te
+@@ -27,6 +27,7 @@ system_internal_prop(device_config_statsd_native_boot_prop)
+ system_internal_prop(device_config_storage_native_boot_prop)
+ system_internal_prop(device_config_sys_traced_prop)
+ system_internal_prop(device_config_window_manager_native_boot_prop)
++system_internal_prop(adb_hidden_prop)
+ system_internal_prop(device_config_configuration_prop)
+ system_internal_prop(device_config_connectivity_prop)
+ system_internal_prop(device_config_swcodec_native_prop)
+@@ -102,6 +103,7 @@ system_internal_prop(pcc_audit_mode_prop)
+ system_internal_prop(zapts_prop)
+ 
+ # Properties which can't be written outside system
++system_restricted_prop(adbd_status_prop)
+ system_restricted_prop(binder_cache_adservices_server_prop)
+ system_restricted_prop(bionic_linker_16kb_app_compat_prop)
+ system_restricted_prop(device_config_virtualization_framework_native_prop)
+@@ -680,10 +682,20 @@ neverallow {
+   domain
+   -init
+ } {
++  adbd_status_prop
+   init_service_status_private_prop
+   init_service_status_prop
+ }:property_service set;
+ 
++# The switch must not give away that debugging is hidden.
++neverallow {
++  appdomain
++  -platform_app
++  -shell
++  -system_app
++  userdebug_or_eng(`-su')
++} adb_hidden_prop:file no_rw_file_perms;
++
+ neverallow {
+   domain
+   -init
+diff --git a/private/property_contexts b/private/property_contexts
+index 0637558..3a281ff 100644
+--- a/private/property_contexts
++++ b/private/property_contexts
+@@ -56,6 +56,7 @@ persist.adb.tradeinmode u:object_r:adbd_tradeinmode_prop:s0
+ persist.adb.test_tradeinmode u:object_r:adbd_tradeinmode_prop:s0
+ persist.adb.wifi.       u:object_r:adbd_prop:s0
+ persist.adb.tls_server.enable  u:object_r:system_adbd_prop:s0
++persist.adb.hidden      u:object_r:adb_hidden_prop:s0 exact bool
+ persist.adb.local_connect_timeout_ms u:object_r:adb_timeout_prop:s0
+ persist.adb.watchdog.timeout_secs    u:object_r:adbd_watchdog_timeout_prop:s0 exact int
+ 
+@@ -980,6 +981,7 @@ persist.sys.zram_enabled        u:object_r:zram_control_prop:s0 exact bool
+ 
+ sendbug.preferred.domain u:object_r:sendbug_config_prop:s0 exact string
+ 
++persist.sys.usb.config  u:object_r:usb_control_prop:s0 exact string
+ persist.sys.usb.usbradio.config u:object_r:usb_control_prop:s0 exact string
+ persist.sys.usb.force_disable_userspace_aoa u:object_r:usb_userspace_aoa_disable_prop:s0 exact bool
+ 
+@@ -1053,7 +1055,7 @@ hal.instrumentation.enable u:object_r:hal_instrumentation_prop:s0 exact bool
+ init.svc. u:object_r:init_service_status_private_prop:s0 prefix string
+ 
+ # Globally-readable init service props
+-init.svc.adbd           u:object_r:init_service_status_prop:s0 exact string
++init.svc.adbd           u:object_r:adbd_status_prop:s0 exact string
+ init.svc.bugreport      u:object_r:init_service_status_prop:s0 exact string
+ init.svc.bugreportd     u:object_r:init_service_status_prop:s0 exact string
+ init.svc.console        u:object_r:init_service_status_prop:s0 exact string
+diff --git a/private/system_app.te b/private/system_app.te
+index 4142df4..3f3c1b2 100644
+--- a/private/system_app.te
++++ b/private/system_app.te
+@@ -64,6 +64,7 @@ set_prop(system_app, logd_prop)
+ set_prop(system_app, net_radio_prop)
+ set_prop(system_app, timezone_prop)
+ set_prop(system_app, usb_control_prop)
++set_prop(system_app, adb_hidden_prop)
+ set_prop(system_app, usb_prop)
+ set_prop(system_app, log_tag_prop)
+ set_prop(system_app, drm_forcel3_prop)
+diff --git a/private/system_server.te b/private/system_server.te
+index 8177f72..851a4ea 100644
+--- a/private/system_server.te
++++ b/private/system_server.te
+@@ -869,6 +869,7 @@ set_prop(system_server, net_connectivity_prop)
+ set_prop(system_server, net_radio_prop)
+ set_prop(system_server, net_dns_prop)
+ set_prop(system_server, usb_control_prop)
++get_prop(system_server, adb_hidden_prop)
+ set_prop(system_server, usb_prop)
+ set_prop(system_server, debug_prop)
+ set_prop(system_server, powerctl_prop)

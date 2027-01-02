@@ -1,0 +1,30 @@
+Add a switch that hides USB debugging from apps.
+
+diff --git a/res/values/onyx_hide_usb_debugging.xml b/res/values/onyx_hide_usb_debugging.xml
+new file mode 100644
+index 0000000..2040f79
+--- /dev/null
++++ b/res/values/onyx_hide_usb_debugging.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="hide_usb_debugging_title">Hide USB debugging</string>
++    <string name="hide_usb_debugging_summary">Apps see USB and wireless debugging as off while it stays on</string>
++</resources>
+diff --git a/res/xml/evolution_settings_miscellaneous.xml b/res/xml/evolution_settings_miscellaneous.xml
+index 9946ced..d5371bb 100644
+--- a/res/xml/evolution_settings_miscellaneous.xml
++++ b/res/xml/evolution_settings_miscellaneous.xml
+@@ -179,6 +179,12 @@
+             android:summary="@string/usb_mode_picker_enabled_summary"
+             android:defaultValue="false" />
+ 
++        <org.evolution.settings.preferences.SystemPropertySwitchPreference
++            android:key="persist.adb.hidden"
++            android:title="@string/hide_usb_debugging_title"
++            android:summary="@string/hide_usb_debugging_summary"
++            android:defaultValue="false" />
++
+         <org.evolution.settings.preferences.GlobalSettingSwitchPreference
+             android:key="no_storage_restrict"
+             android:title="@string/no_storage_restrict_title"
