@@ -58,9 +58,6 @@ onto QPR2, so conflicts were resolved as 3-way merges. Notable adaptations:
 - `device_xiaomi_onyx/0035`: compressed swap uses lz4, which decompresses about 27% faster here than
   lzo-rle for 7% more space, and lazy RCU is enabled to batch kernel callbacks while idle. The GKI
   builds lazy RCU in but leaves it off, for the device to enable on the kernel command line.
-- `kernel_platform_kernel-6.18/0002`: turns off a camera debug-trace device that the vendor device tree
-  meant to disable, but wrote `static` instead of `status`. Harmless on 6.18, which never starts it;
-  Linux 7.3 does, and the phone resets while booting.
 - `bionic/0002`: Evolution X's ROM hiding gave apps fixed device numbers (253:0 to 253:4) and device names
   for the system partitions. They contradict the mount list on phones that number them differently, which
   Native Detector reports as "Inconsistent Mount". Apps now get the real ones, and for a partition covered
@@ -88,11 +85,9 @@ addon. The source-build hook retains the private module copy for older LKM
 recipes; built-in recipes contain no such module. All regular driver symbol
 checks remain active.
 
-The native 6.18 ROM build uses the default variant. The carried
-kernel-adapter patch keeps feature builds in Kleaf sandbox mode and reuses the
-persistent Bazel output/action cache, avoiding the extra local Kbuild cache tree
-that previously consumed roughly 49 GiB. Legacy source builds retain their
-existing local-cache behavior.
+The ROM builds Linux 7.3 from [onyx-android18-7.3](https://github.com/Loukious/onyx-android18-7.3),
+default variant. That source carries its own ROM build adapter and the camera
+debug-trace fix, so this repository has no kernel patches.
 
 `apply.sh` is **idempotent** — it reverse-checks each patch first and skips ones
 already applied — and exits non-zero on a genuine failure so a build stops
@@ -580,14 +575,14 @@ run **after** overlaying the hybrid G303/CN305 radio images.
 The NFC teardown fix, Now Playing placement fix and static firmware SHA1 patch
 are archived under `retired/` and excluded from patch generation.
 
-## Manifest-synced Onyx 6.18 source builds
+## Manifest-synced Onyx 7.3 source builds
 
 This repository's default branch is `evolution-cnb-onyx618`, renamed from
 `evolution-cnb-konoha618` on November 18, 2026. Use
 `local_manifests_onyx:evolution-cnb-konoha618` with it; the separate local-manifest
 repository retains its branch name. The manifest
-syncs `Loukious/onyx-android17-6.18:android17-6.18-lts` into
-`kernel/platform/kernel-6.18`. `apply.sh` selects its `port/rom/BoardConfig.mk`
+syncs `Loukious/onyx-android18-7.3:android18-7.3-lts` into
+`kernel/platform/kernel-7.3`. `apply.sh` selects its `port/rom/BoardConfig.mk`
 and skips the older 6.6 source patches, release Image download and WLAN overlay.
 The legacy options and Image-only flow documented above apply to older branches.
 
@@ -607,9 +602,9 @@ m evolution -j8
 ```
 
 The sync helper preserves local changes before fetching all manifest updates and
-reapplying this patch set. KernelSU Next dev is resolved at build time. Kernel
-objects are cached under `out/target/product/onyx/obj/KERNEL_BAZEL_OUT/kleaf-cache`
-using Kleaf's supported incremental mode. The first build is cold; subsequent
+reapplying this patch set. KernelSU Next comes from the revision locked in
+the kernel source. The kernel builds under `out/target/product/onyx/obj/KERNEL_BAZEL_OUT`, which
+needs about 50 GB. The first build is cold; subsequent
 builds reuse unchanged objects while repeating source, module and ABI checks.
 The source-build receipt is `obj/KERNEL_OBJ/onyx-source-build.json` under the
 product output directory. The obsolete prebuilt branch has been removed; the source branch is the active

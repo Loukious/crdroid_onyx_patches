@@ -66,7 +66,7 @@ ROM="$(cd "${1:-$PWD}" && pwd)"
 DEVICE="${DEVICE:-onyx}"
 KERNEL_REPO="${KERNEL_REPO:-Loukious/konoha-kernel-gki}"
 KERNEL_DEST="vendor/extra/kernel/onyx/Image"
-# This branch builds the synced 6.18 source and all matching modules with Kleaf.
+# This branch builds the synced 7.3 source and all matching modules with Kleaf.
 export KONOHA_SOURCE_BUILD="${KONOHA_SOURCE_BUILD:-1}"
 export WITH_LINK_TO_PC="${WITH_LINK_TO_PC:-true}"
 if [ "$KONOHA_SOURCE_BUILD" = 1 ]; then
@@ -102,7 +102,6 @@ declare -A PROJECT=(
     [hardware_qcom-caf_sm8750_audio_primary-hal]="hardware/qcom-caf/sm8750/audio/primary-hal"
     [hardware_qcom-caf_sm8750_display_core]="hardware/qcom-caf/sm8750/display/core"
     [hardware_xiaomi]="hardware/xiaomi"
-    [kernel_platform_kernel-6.18]="kernel/platform/kernel-6.18"
     [kernel_xiaomi_sm8735]="kernel/xiaomi/sm8735"
     [kernel_xiaomi_sm8735-modules]="kernel/xiaomi/sm8735-modules"
     [kernel_xiaomi_onyx-wlan]="kernel/xiaomi/onyx-wlan"
@@ -136,7 +135,7 @@ apply_patches() {
         if [ "$KONOHA_SOURCE_BUILD" = 1 ]; then
             case "$key" in
                 kernel_xiaomi_sm8735|kernel_xiaomi_sm8735-modules|kernel_xiaomi_onyx-wlan)
-                    echo "== $key (legacy 6.6 patches omitted: Onyx 6.18 source recipe)"; continue ;;
+                    echo "== $key (legacy 6.6 patches omitted: Onyx 7.3 source recipe)"; continue ;;
             esac
         fi
         if [ -z "$proj" ]; then
@@ -151,7 +150,7 @@ apply_patches() {
             [ -e "$patch" ] || continue
             n="$(basename "$patch")"
             if [ "$KONOHA_SOURCE_BUILD" != 1 ] && [ "$key/$n" = device_xiaomi_onyx/0024-package-source-usb-wifi-firmware.patch ]; then
-                echo "   -- $n (requires the Onyx 6.18 source firmware package)"; continue
+                echo "   -- $n (requires the Onyx 7.3 source firmware package)"; continue
             fi
             if [ "$KONOHA_SOURCE_BUILD" = 1 ] && { [ "$key/$n" = device_xiaomi_onyx/0001-vendor-extra-kernel-hook.patch ] || [ "$key/$n" = vendor_lineage/0002-kernel-source-rw-allowlist.patch ]; }; then
                 echo "   -- $n (replaced by the Onyx source-build configuration)"; continue
@@ -178,7 +177,6 @@ apply_patches() {
             esac
             case "$key/$n" in
                 frameworks_base/000[3-9]-*|frameworks_base/0010-*|\
-                kernel_platform_kernel-6.18/0001-sandbox-feature-rom-builds.patch|\
                 frameworks_base/0013-fix-wifi-data-usage-query.patch|\
                 frameworks_base/0014-pool-notification-history-strings.patch|\
                 frameworks_native/0001-surfaceflinger-default-unknown-sdr-yuv-to-bt709.patch|\
@@ -258,7 +256,7 @@ apply_scripts() {
         if [ "$KONOHA_SOURCE_BUILD" = 1 ]; then
             case "$key" in
                 kernel_xiaomi_sm8735|kernel_xiaomi_sm8735-modules|kernel_xiaomi_onyx-wlan)
-                    echo "== $key (legacy 6.6 patches omitted: Onyx 6.18 source recipe)"; continue ;;
+                    echo "== $key (legacy 6.6 patches omitted: Onyx 7.3 source recipe)"; continue ;;
             esac
         fi
         if [ -z "$proj" ]; then
@@ -687,7 +685,7 @@ fi
 
 [ -d "$ROM/.repo" ] || { red "FATAL: $ROM is not a repo tree (no .repo)"; exit 1; }
 if [ "$KONOHA_SOURCE_BUILD" = 1 ]; then
-    [ -f "$ROM/kernel/platform/kernel-6.18/port/rom/build.py" ] || { red "FATAL: sync the Onyx kernel source project first"; exit 1; }
+    [ -f "$ROM/kernel/platform/kernel-7.3/port/rom/build.py" ] || { red "FATAL: sync the Onyx kernel source project first"; exit 1; }
 fi
 
 if [ "${SKIP_PATCHES:-0}" != "1" ]; then apply_patches; fi

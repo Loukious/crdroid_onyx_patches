@@ -22,7 +22,7 @@ unverified. The phone update uses the KSU package; no ROM rebuild is required.
 
 `scripts/vendor_lineage/0010-onyx-mosey-source.sh` validates `manifest.json`,
 copies `files/` into `vendor/extra/mosey`, and adds only the Mosey product and
-private-policy includes. It runs for the Onyx 6.18 source recipe and preserves
+private-policy includes. It runs for the Onyx 7.3 source recipe and preserves
 other vendor-extra configuration. No GMS or native Google blob is modified.
 
 The launcher/config adapter select the existing Wonder backend. The private

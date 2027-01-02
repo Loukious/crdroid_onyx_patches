@@ -6,7 +6,7 @@ diff --git a/device.mk b/device.mk
      frameworks/native/data/etc/android.hardware.wifi.aware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.aware.xml
  
 +# USB Wi-Fi firmware from the matched source kernel.
-+$(call inherit-product, kernel/platform/kernel-6.18/port/rom/firmware.mk)
++$(call inherit-product, kernel/platform/kernel-7.3/port/rom/firmware.mk)
 +
  # Vendor
  $(call inherit-product, vendor/xiaomi/onyx/onyx-vendor.mk)

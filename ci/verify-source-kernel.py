@@ -45,7 +45,7 @@ def verify_firmware(tree, source):
 
 def verify(rom, payload):
     rom, payload = rom.resolve(), payload.resolve()
-    source = rom / 'kernel/platform/kernel-6.18'
+    source = rom / 'kernel/platform/kernel-7.3'
     product = rom / 'out/target/product/onyx'
     output = product / 'obj/KERNEL_OBJ'
     host = rom / 'out/host/linux-x86/bin'

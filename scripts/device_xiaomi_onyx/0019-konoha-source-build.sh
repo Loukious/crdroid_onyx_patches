@@ -39,9 +39,9 @@ s=re.sub(r'(?m)^TARGET_KERNEL_CONFIG_EXT \+= device/xiaomi/onyx/configs/wifi/cfr
 s=re.sub(r'(?m)^# Matched kernel, modules and device trees, after all vendor configuration\.\n?','',s)
 s=re.sub(r'(?m)^include device/xiaomi/onyx-kernel/BoardConfig\.mk\n?','',s)
 s=re.sub(r'(?m)^include device/xiaomi/onyx/build/konoha/BoardConfig\.mk\n?','',s)
-s=re.sub(r'(?m)^include kernel/platform/kernel-6\.18/port/rom/BoardConfig\.mk\n*','',s)
-s=s.replace('# Partitions\n','include kernel/platform/kernel-6.18/port/rom/BoardConfig.mk\n\n# Partitions\n',1)
-s=s.rstrip()+'\n\n# Matched kernel, modules and device trees, after all vendor configuration.\ninclude kernel/platform/kernel-6.18/port/rom/BoardConfig.mk\n'
+s=re.sub(r'(?m)^include kernel/platform/kernel-[0-9.]+/port/rom/BoardConfig\.mk\n*','',s)
+s=s.replace('# Partitions\n','include kernel/platform/kernel-7.3/port/rom/BoardConfig.mk\n\n# Partitions\n',1)
+s=s.rstrip()+'\n\n# Matched kernel, modules and device trees, after all vendor configuration.\ninclude kernel/platform/kernel-7.3/port/rom/BoardConfig.mk\n'
 if 'kernel/xiaomi/sm8735' in s:raise SystemExit('Unexpected remaining source-kernel reference')
 board.write_text(s)
 for dep in p.glob('*.dependencies'):

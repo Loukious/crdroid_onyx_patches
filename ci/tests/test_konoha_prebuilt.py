@@ -67,7 +67,7 @@ class PrebuiltTests(unittest.TestCase):
             self.assertNotIn('kernel/xiaomi/sm8735',first)
             self.assertNotIn('vendor/extra/BoardConfigKernel.mk',first)
             self.assertIn('BOARD_KERNEL_CMDLINE := keep=1',first)
-            self.assertEqual(first.count('include kernel/platform/kernel-6.18/port/rom/BoardConfig.mk'),2)
+            self.assertEqual(first.count('include kernel/platform/kernel-7.3/port/rom/BoardConfig.mk'),2)
             self.assertEqual(json.loads((device/'crdroid.dependencies').read_text()),[{'target_path':'hardware/xiaomi'}])
 
 if __name__=='__main__':unittest.main()
