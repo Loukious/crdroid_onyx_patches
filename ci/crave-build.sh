@@ -2,7 +2,7 @@
 #
 # Sync + patch + build Evolution X for onyx (POCO F7).
 #
-# Branch evolution-cnb-q2-onyx618 carries Android 17 QPR2 (Evolution X 'cnb-q2')
+# Branch evolution-cnb-q2-onyx73 carries Android 17 QPR2 (Evolution X 'cnb-q2')
 # with source-built Onyx 7.3 kernel integration. The A16 recipe lives on the
 # evolution-bka branch; keep both in mind when porting fixes between them.
 #

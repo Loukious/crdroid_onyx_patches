@@ -7,7 +7,7 @@ kept as patches so the tree can be `repo sync`'d freely and re-patched
 afterwards. Driven by `apply.sh`.
 
 ```sh
-git clone -b evolution-cnb-q2-onyx618 https://github.com/Loukious/crdroid_onyx_patches /tmp/patches
+git clone -b evolution-cnb-q2-onyx73 https://github.com/Loukious/crdroid_onyx_patches /tmp/patches
 /tmp/patches/apply.sh /path/to/rom
 ```
 
