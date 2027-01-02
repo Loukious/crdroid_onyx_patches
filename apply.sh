@@ -93,6 +93,7 @@ declare -A PROJECT=(
     [device_xiaomi_onyx-miuicamera]="device/xiaomi/onyx-miuicamera"
     [device_qcom_sepolicy_vndr_sm8750]="device/qcom/sepolicy_vndr/sm8750"
     [external_iw]="external/iw"
+    [external_selinux]="external/selinux"
     [external_wpa_supplicant_8]="external/wpa_supplicant_8"
     [frameworks_base]="frameworks/base"
     [frameworks_libs_systemui]="frameworks/libs/systemui"
@@ -186,7 +187,7 @@ apply_patches() {
                 packages_apps_Settings/0004-handle-screen-lock-removal-failure.patch|\
                 vendor_xiaomi_onyx/0005-add-qcc-dme-engine.patch|\
                 hardware_xiaomi/0001-fix-fingerprint-cancel-completion.patch|\
-                lineage-sdk/*|hardware_nxp_nfc/*|system_security/*|system_vold/*)
+                external_selinux/*|lineage-sdk/*|hardware_nxp_nfc/*|system_security/*|system_vold/*)
                     exact=1
                     ;;
             esac

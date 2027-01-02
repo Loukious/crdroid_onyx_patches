@@ -1,0 +1,216 @@
+diff --git a/libselinux/src/android/android_device.c b/libselinux/src/android/android_device.c
+index 9339e8a..8b573c0 100644
+--- a/libselinux/src/android/android_device.c
++++ b/libselinux/src/android/android_device.c
+@@ -375,18 +375,12 @@ err:
+ #define SYS_PATH "/sys"
+ #define SYS_PREFIX SYS_PATH "/"
+ 
+-struct dir_hash_node {
+-	char* path;
+-	uint8_t digest[SHA1_HASH_SIZE];
+-	struct dir_hash_node *next;
+-};
+-
+ // Returns true if the digest of all partial matched contexts is the same as the one
+-// saved by setxattr. Otherwise returns false and constructs a dir_hash_node with the
+-// newly calculated digest.
++// saved by setxattr. Otherwise returns false and sets new_digest to an allocated copy
++// of the newly calculated digest, or to NULL if there is none to save.
+ static bool check_context_match_for_dir(const char *pathname,
+-					struct dir_hash_node **new_node,
+-					bool force, int error)
++					uint8_t **new_digest,
++					bool force)
+ {
+ 	uint8_t read_digest[SHA1_HASH_SIZE];
+ 	ssize_t read_size = getxattr(pathname, RESTORECON_PARTIAL_MATCH_DIGEST,
+@@ -395,39 +389,43 @@ static bool check_context_match_for_dir(const char *pathname,
+ 	bool status = selabel_hash_all_partial_matches(fc_sehandle, pathname,
+ 						       calculated_digest);
+ 
+-	if (!new_node) {
+-		return false;
+-	}
+-	*new_node = NULL;
++	*new_digest = NULL;
+ 	if (!force && status && read_size == SHA1_HASH_SIZE &&
+ 		memcmp(read_digest, calculated_digest, SHA1_HASH_SIZE) == 0) {
+ 		return true;
+ 	}
+ 
+ 	// Save the digest of all matched contexts for the current directory.
+-	if (!error && status) {
+-		*new_node = calloc(1, sizeof(struct dir_hash_node));
+-		if (*new_node == NULL) {
+-			selinux_log(SELINUX_ERROR,
+-						"SELinux: %s: Out of memory\n", __func__);
+-			return false;
+-		}
+-
+-		(*new_node)->path = strdup(pathname);
+-		if ((*new_node)->path == NULL) {
++	if (status) {
++		*new_digest = malloc(SHA1_HASH_SIZE);
++		if (*new_digest == NULL) {
+ 			selinux_log(SELINUX_ERROR,
+ 						"SELinux: %s: Out of memory\n", __func__);
+-			free(*new_node);
+-			*new_node = NULL;
+ 			return false;
+ 		}
+-		memcpy((*new_node)->digest, calculated_digest, SHA1_HASH_SIZE);
+-		(*new_node)->next = NULL;
++		memcpy(*new_digest, calculated_digest, SHA1_HASH_SIZE);
+ 	}
+ 
+ 	return false;
+ }
+ 
++// Remember in fts_number that an entry could not be labeled, for the entry and all the
++// directories above it. Their digests must not be written, so that they are visited again.
++static void mark_restorecon_failed(FTSENT *ftsent)
++{
++	while (ftsent && ftsent->fts_level >= FTS_ROOTLEVEL && !ftsent->fts_number) {
++		ftsent->fts_number = 1;
++		ftsent = ftsent->fts_parent;
++	}
++}
++
++// Free the digest that is kept in fts_pointer until the directory has been left.
++static void free_dir_digest(FTSENT *ftsent)
++{
++	free(ftsent->fts_pointer);
++	ftsent->fts_pointer = NULL;
++}
++
+ static int selinux_android_restorecon_common(const char* pathname_orig,
+ 					     const char *seinfo,
+ 					     uid_t uid,
+@@ -450,8 +448,6 @@ static int selinux_android_restorecon_common(const char* pathname_orig,
+ 	char * paths[2] = { NULL , NULL };
+ 	int ftsflags = FTS_NOCHDIR | FTS_PHYSICAL;
+ 	int error, sverrno;
+-	struct dir_hash_node *current = NULL;
+-	struct dir_hash_node *head = NULL;
+ 
+ 	if (!cross_filesystems) {
+ 		ftsflags |= FTS_XDEV;
+@@ -534,14 +530,27 @@ static int selinux_android_restorecon_common(const char* pathname_orig,
+ 		case FTS_DC:
+ 			selinux_log(SELINUX_ERROR,
+ 						"SELinux:  Directory cycle on %s.\n", ftsent->fts_path);
++			for (; ftsent && ftsent->fts_level >= FTS_ROOTLEVEL; ftsent = ftsent->fts_parent)
++				free_dir_digest(ftsent);
+ 			errno = ELOOP;
+ 			error = -1;
+ 			goto out;
+ 		case FTS_DP:
++			// Everything below this directory has been visited. Write its partial match
++			// digest, unless this directory or something below it could not be labeled.
++			if (ftsent->fts_pointer && !ftsent->fts_number && !nochange &&
++				setxattr(ftsent->fts_path, RESTORECON_PARTIAL_MATCH_DIGEST,
++					ftsent->fts_pointer, SHA1_HASH_SIZE, 0) < 0) {
++				selinux_log(SELINUX_ERROR,
++							"SELinux:  setxattr failed: %s:  %s\n",
++							ftsent->fts_path, strerror(errno));
++			}
++			free_dir_digest(ftsent);
+ 			continue;
+ 		case FTS_DNR:
+ 			selinux_log(SELINUX_ERROR,
+ 						"SELinux:  Could not read %s: %s.\n", ftsent->fts_path, strerror(errno));
++			free_dir_digest(ftsent);
+ 			fts_set(fts, ftsent, FTS_SKIP);
+ 			continue;
+ 		case FTS_NS:
+@@ -552,6 +561,7 @@ static int selinux_android_restorecon_common(const char* pathname_orig,
+ 		case FTS_ERR:
+ 			selinux_log(SELINUX_ERROR,
+ 						"SELinux:  Error on %s: %s.\n", ftsent->fts_path, strerror(errno));
++			free_dir_digest(ftsent);
+ 			fts_set(fts, ftsent, FTS_SKIP);
+ 			continue;
+ 		case FTS_D:
+@@ -566,56 +576,37 @@ static int selinux_android_restorecon_common(const char* pathname_orig,
+ 			}
+ 
+ 			if (setrestoreconlast) {
+-				struct dir_hash_node* new_node = NULL;
+-				if (check_context_match_for_dir(ftsent->fts_path, &new_node, force, error)) {
++				uint8_t *new_digest;
++				if (check_context_match_for_dir(ftsent->fts_path, &new_digest, force)) {
+ 					selinux_log(SELINUX_INFO,
+ 								"SELinux: Skipping restorecon on directory(%s)\n",
+ 								ftsent->fts_path);
+ 					fts_set(fts, ftsent, FTS_SKIP);
+ 					continue;
+ 				}
+-				if (new_node) {
+-					if (!current) {
+-						current = new_node;
+-						head = current;
+-					} else {
+-						current->next = new_node;
+-						current = current->next;
+-					}
+-				}
++				ftsent->fts_pointer = new_digest;
+ 			}
+ 
+ 			if (skipce && is_credential_encrypted_path(ftsent->fts_path)) {
+-				// Don't label anything below this directory.
++				// Don't label anything below this directory, nor claim that it was.
++				free_dir_digest(ftsent);
+ 				fts_set(fts, ftsent, FTS_SKIP);
+ 				// but fall through and make sure we label the directory itself
+ 			}
+ 
+ 			if (!datadata && is_app_data_path(ftsent->fts_path)) {
+-				// Don't label anything below this directory.
++				// Don't label anything below this directory, nor claim that it was.
++				free_dir_digest(ftsent);
+ 				fts_set(fts, ftsent, FTS_SKIP);
+ 				// but fall through and make sure we label the directory itself
+ 			}
+ 			/* fall through */
+ 		default:
+-			error |= restorecon_sb(ftsent->fts_path, ftsent->fts_statp, nochange, verbose, seinfo, uid);
+-			break;
+-		}
+-	}
+-
+-	// Labeling successful. Write the partial match digests for subdirectories.
+-	// TODO: Write the digest upon FTS_DP if no error occurs in its descents.
+-	if (setrestoreconlast && !nochange && !error) {
+-		current = head;
+-		while (current != NULL) {
+-			if (setxattr(current->path, RESTORECON_PARTIAL_MATCH_DIGEST, current->digest,
+-					SHA1_HASH_SIZE, 0) < 0) {
+-				selinux_log(SELINUX_ERROR,
+-							"SELinux:  setxattr failed: %s:  %s\n",
+-							current->path,
+-							strerror(errno));
++			if (restorecon_sb(ftsent->fts_path, ftsent->fts_statp, nochange, verbose, seinfo, uid) < 0) {
++				error = -1;
++				mark_restorecon_failed(ftsent);
+ 			}
+-			current = current->next;
++			break;
+ 		}
+ 	}
+ 
+@@ -626,13 +617,6 @@ out:
+ cleanup:
+ 	free(pathdnamer);
+ 	free(pathname);
+-	current = head;
+-	while (current != NULL) {
+-		struct dir_hash_node *next = current->next;
+-		free(current->path);
+-		free(current);
+-		current = next;
+-	}
+ 	return error;
+ oom:
+ 	sverrno = errno;
