@@ -198,6 +198,24 @@ bcr="$(find "$PRODUCT_OUT"/{product,system,system_ext} \( -iname 'bcr.apk' -o -i
        grep -rl 'com\.chiller3\.bcr' "$PRODUCT_OUT/product/etc" "$PRODUCT_OUT"/installed-files-product.txt 2>/dev/null)"
 [ -z "$bcr" ] || fail "Basic Call Recorder is in the build output: $(echo $bcr)"
 
+# ------------------------------------------------------- Mesa graphics drivers
+# A driver that is missing or mixed with Qualcomm's makes every process that draws
+# abort, so the phone would not get past the boot animation.
+python3 - "$HERE/../assets/onyx-mesa-drivers/manifest.json" "$PRODUCT_OUT/vendor/lib64" <<'PYEOF' \
+    || fail "the Vulkan and OpenGL ES drivers in the build output are not the Mesa builds of this patch set"
+import hashlib, json, pathlib, sys
+manifest, lib64 = json.load(open(sys.argv[1])), pathlib.Path(sys.argv[2])
+bad = []
+for name, info in manifest['files'].items():
+    path = lib64 / info['directory'] / name
+    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != info['sha256']:
+        bad.append(f'{path} is missing or different')
+for name in manifest['left_out']:
+    bad += [f'{path} should be left out' for path in lib64.rglob(f'{name}.so')]
+print('\n'.join(bad) or f"Graphics drivers: {manifest['version']}")
+sys.exit(bool(bad))
+PYEOF
+
 # ------------------------------------------------------------------ staleness
 # Nothing staged into the module dirs may be newer than the image that is
 # supposed to contain it. A newer staged module means the kernel recipe ran

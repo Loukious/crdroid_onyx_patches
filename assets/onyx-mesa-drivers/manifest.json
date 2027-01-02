@@ -1,0 +1,78 @@
+{
+  "version": "Turnip v2.9.2, OpenGL ES v0.9",
+  "source": {
+    "repository": "https://github.com/Loukious/mesa-turnip-onyx",
+    "vulkan": "cfae310dd0145ddc50335868b8120486155e3bcf (branch onyx-a825)",
+    "opengl": "44175d17f921e0613ea9416caef8a3b6c297b5f2 (branch onyx-gl)"
+  },
+  "files": {
+    "libEGL_adreno.so": {
+      "sha256": "a51dd57c16495dacf2288bad4ed97288f017a3f8ad5a2aae008f6bada5954080",
+      "directory": "egl",
+      "replaces": true,
+      "shared_libs": [
+        "libgallium_dri",
+        "libhardware",
+        "libnativewindow",
+        "liblog",
+        "libsync",
+        "libm",
+        "libdl",
+        "libc"
+      ]
+    },
+    "libGLESv1_CM_adreno.so": {
+      "sha256": "d7ef781ca90454d32b2780cab642f0e4b0bad38ddf26a0a9a758f0330e10977c",
+      "directory": "egl",
+      "replaces": true,
+      "shared_libs": [
+        "libgallium_dri",
+        "libc"
+      ]
+    },
+    "libGLESv2_adreno.so": {
+      "sha256": "31397bcb7e282bf9c8295528bd3f96eda510ebee523c6a5bf4a43d03235f03eb",
+      "directory": "egl",
+      "replaces": true,
+      "shared_libs": [
+        "libgallium_dri",
+        "libc"
+      ]
+    },
+    "libgallium_dri.so": {
+      "sha256": "7505b54a8e60c0b0b0997d7a41822a7f36685be76a71b9cb1a893b1c9b46333a",
+      "directory": "egl",
+      "replaces": false,
+      "shared_libs": [
+        "liblog",
+        "libsync",
+        "libz",
+        "libm",
+        "libdl",
+        "libc"
+      ]
+    },
+    "vulkan.adreno.so": {
+      "sha256": "145b89793b16aa28b5f60ce88cf95d3c9685345421f9488761f6cba11ca9f235",
+      "directory": "hw",
+      "replaces": true,
+      "shared_libs": [
+        "libhardware",
+        "liblog",
+        "libnativewindow",
+        "libsync",
+        "libm",
+        "libz",
+        "libdl",
+        "libc"
+      ]
+    }
+  },
+  "left_out": [
+    "eglSubDriverAndroid",
+    "libVkLayer_ADRENO_qprofiler",
+    "libllvm-glnext",
+    "libllvm-qgl",
+    "libq3dtools_esx"
+  ]
+}
