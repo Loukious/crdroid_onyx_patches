@@ -63,6 +63,10 @@ onto QPR2, so conflicts were resolved as 3-way merges. Notable adaptations:
 - `kernel_platform_kernel-6.18/0002`: turns off a camera debug-trace device that the vendor device tree
   meant to disable, but wrote `static` instead of `status`. Harmless on 6.18, which never starts it;
   Linux 7.3 does, and the phone resets while booting.
+- `bionic/0002`: Evolution X's ROM hiding gave apps fixed device numbers (253:0 to 253:4) and device names
+  for the system partitions. They contradict the mount list on phones that number them differently, which
+  Native Detector reports as "Inconsistent Mount". Apps now get the real ones, and for a partition covered
+  by a root overlay, those of the partition below it.
 - `packages_apps_LunarisDolby/0001`: Material 3 1.5 API changes. The upstream `17.0` branch
   is a redesign that still has one of them.
 - `hardware_qcom-caf_sm8750_display_core/0001`, `hardware_xiaomi/0002`: includes that libc++

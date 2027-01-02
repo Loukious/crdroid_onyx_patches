@@ -1,0 +1,230 @@
+diff --git a/libc/bionic/custom_rom_hide.cpp b/libc/bionic/custom_rom_hide.cpp
+index 6f3ffbe..b5d8824 100644
+--- a/libc/bionic/custom_rom_hide.cpp
++++ b/libc/bionic/custom_rom_hide.cpp
+@@ -140,20 +140,8 @@ static const char* const kAllowlistedPackages[] = {
+     nullptr
+ };
+ 
+-#define DM_MAJOR 253u
+-
+-struct PartitionDevEntry {
+-    const char* path;
+-    unsigned int dm_minor;
+-};
+-
+-static const PartitionDevEntry kPartitionDmMap[] = {
+-    { "/system",     0 },
+-    { "/vendor",     1 },
+-    { "/product",    2 },
+-    { "/system_ext", 3 },
+-    { "/odm",        4 },
+-    { nullptr,       0 },
++static const char* const kSystemPartitions[] = {
++    "/system", "/vendor", "/product", "/system_ext", "/odm", nullptr
+ };
+ 
+ static _Atomic(uint64_t) g_substituted_fd_bits[HIDE_TRACKED_FD_WORD_COUNT];
+@@ -1015,44 +1003,26 @@ static bool filter_cmdline(int mem_fd, char* content, size_t len) {
+     return raw_write_all(mem_fd, content, strnlen(content, len));
+ }
+ 
+-struct MountDm { const char* mnt; const char* dev; };
+-static const MountDm kMountDm[] = {
+-    { " /system ",     "/dev/block/dm-0" },
+-    { " /vendor ",     "/dev/block/dm-1" },
+-    { " /product ",    "/dev/block/dm-2" },
+-    { " /system_ext ", "/dev/block/dm-3" },
+-    { " /odm ",        "/dev/block/dm-4" },
+-    { nullptr,         nullptr },
+-};
++static bool is_system_partition_line(const char* line) {
++    for (const char* const* p = kSystemPartitions; *p; ++p) {
++        size_t len = strlen(*p);
++        for (const char* hit = strstr(line, *p); hit; hit = strstr(hit + len, *p)) {
++            if (hit != line && hit[-1] == ' ' && hit[len] == ' ') return true;
++        }
++    }
++    return strstr(line, " / / ") || strstr(line, " / ext4") ||
++           strstr(line, " / erofs") || strstr(line, " / f2fs");
++}
+ 
+-static bool write_spoofed_mount_line(int mem_fd, char* line, size_t line_len, void*) {
+-    const char* replacement = nullptr;
+-    for (const MountDm* m = kMountDm; m->mnt; ++m) {
+-        if (strstr(line, m->mnt)) { replacement = m->dev; break; }
+-    }
+-    if (!replacement &&
+-        (strstr(line, " / / ") || strstr(line, " / ext4") ||
+-         strstr(line, " / erofs") || strstr(line, " / f2fs")))
+-        replacement = "/dev/block/dm-0";
+-    if (!replacement) return raw_write_all(mem_fd, line, line_len);
+-
+-    // Only system partitions are read-only; /data and friends must stay rw.
+-    static const char* const kRwOptions[] = { ",rw,", " rw,", ",rw " };
+-    for (const char* opt : kRwOptions) {
+-        char* rw_delim = strstr(line, opt);
+-        if (rw_delim) { rw_delim[1] = 'r'; rw_delim[2] = 'o'; }
+-    }
+-
+-    if (!strstr(line, "/dev/block/loop")) {
+-        char* dev_start = strstr(line, "/dev/block/");
+-        if (!dev_start) dev_start = strstr(line, "/dev/root");
+-
+-        if (dev_start) {
+-            char* dev_end = strchr(dev_start, ' ');
+-            if (!dev_end) dev_end = dev_start + strlen(dev_start);
+-            return raw_write_all(mem_fd, line, dev_start - line) &&
+-                   raw_write_all(mem_fd, replacement, strlen(replacement)) &&
+-                   raw_write_all(mem_fd, dev_end, line_len - (dev_end - line));
++// The device names stay as the kernel reports them. They differ between devices and have
++// to match the device numbers in mountinfo and stat().
++static bool write_mount_line(int mem_fd, char* line, size_t line_len, void*) {
++    if (is_system_partition_line(line)) {
++        // Only system partitions are read-only; /data and friends must stay rw.
++        static const char* const kRwOptions[] = { ",rw,", " rw,", ",rw " };
++        for (const char* opt : kRwOptions) {
++            char* rw_delim = strstr(line, opt);
++            if (rw_delim) { rw_delim[1] = 'r'; rw_delim[2] = 'o'; }
+         }
+     }
+     return raw_write_all(mem_fd, line, line_len);
+@@ -1097,7 +1067,7 @@ int custom_rom_hide_filter_proc(const char* path) {
+ 
+     if (type != PROC_FILTER_CMDLINE) {
+         LineWriter writer = (type == PROC_FILTER_MOUNTS || type == PROC_FILTER_MOUNTINFO)
+-                ? write_spoofed_mount_line : write_line_raw;
++                ? write_mount_line : write_line_raw;
+         int mem_fd = filter_file_with(path, drop_proc_line, writer, &type);
+         errno = saved_errno;
+         return mem_fd;
+@@ -1527,14 +1497,82 @@ bool custom_rom_hide_is_app_process() {
+     return is_app_process();
+ }
+ 
+-static const PartitionDevEntry* find_partition_entry(const char* path) {
+-    if (!path) return nullptr;
++// Reads the block device of a mountinfo line for mount_point. Line layout:
++// "id parent major:minor root mount_point options [tags] - fstype source super_options".
++static bool parse_block_mount(char* line, const char* mount_point, dev_t* dev) {
++    if (line_contains_any(line, kMountFilterKeywords)) return false;
++
++    char* fields[5];
++    char* save = nullptr;
++    char* next = line;
++    for (char*& field : fields) {
++        field = strtok_r(next, " ", &save);
++        if (!field) return false;
++        next = nullptr;
++    }
++    // A bind mount of a directory is not the partition itself.
++    if (strcmp(fields[3], "/") != 0 || strcmp(fields[4], mount_point) != 0) return false;
++
++    char* end = nullptr;
++    unsigned long major_number = strtoul(fields[2], &end, 10);
++    if (*end != ':' || major_number == 0) return false;
++    *dev = makedev(major_number, strtoul(end + 1, nullptr, 10));
++    return true;
++}
++
++// Finds the block device mounted at mount_point. An overlay on top of it is skipped. This
++// can run inside stat(), so it does not allocate. Lines may be longer than the buffer, but
++// everything needed is at the start.
++static bool find_block_mount(const char* mount_point, dev_t* dev) {
++    int fd = raw_openat("/proc/self/mountinfo", O_RDONLY | O_CLOEXEC);
++    if (fd < 0) return false;
++
++    char buf[1024];
++    size_t used = 0;
++    bool found = false;
++    bool skip_rest = false;  // The current line did not fit and was handled already.
++    while (!found) {
++        ssize_t n = raw_read(fd, buf + used, sizeof(buf) - 1 - used);
++        if (n < 0 && errno == EINTR) continue;
++        if (n <= 0) break;
++        used += static_cast<size_t>(n);
++
++        char* line = buf;
++        char* eol;
++        while (!found && (eol = static_cast<char*>(memchr(line, '\n', buf + used - line)))) {
++            *eol = '\0';
++            if (!skip_rest) found = parse_block_mount(line, mount_point, dev);
++            skip_rest = false;
++            line = eol + 1;
++        }
++        used -= static_cast<size_t>(line - buf);
++        memmove(buf, line, used);
++        if (!found && used == sizeof(buf) - 1) {
++            buf[used] = '\0';
++            if (!skip_rest) found = parse_block_mount(buf, mount_point, dev);
++            skip_rest = true;
++            used = 0;
++        }
++    }
++    raw_close(fd);
++    return found;
++}
++
++// An overlay on a system partition has an anonymous device number (major 0). Returns the
++// number of the partition below it. Everything else keeps the number the kernel reports.
++static bool find_covered_partition_dev(const char* path, dev_t* dev) {
+     char local[32];
+-    if (safe_copy_string(path, local, sizeof(local)) < 0) return nullptr;
+-    for (const PartitionDevEntry* e = kPartitionDmMap; e->path; ++e) {
+-        if (strcmp(local, e->path) == 0) return e;
++    if (safe_copy_string(path, local, sizeof(local)) < 0) return false;
++    for (const char* const* p = kSystemPartitions; *p; ++p) {
++        if (strcmp(local, *p) != 0) continue;
++        int saved_errno = errno;
++        // With system-as-root, /system is a directory of the partition mounted at "/".
++        bool found = find_block_mount(*p, dev) ||
++                     (strcmp(*p, "/system") == 0 && find_block_mount("/", dev));
++        errno = saved_errno;
++        return found;
+     }
+-    return nullptr;
++    return false;
+ }
+ 
+ static void normalize_statfs_type(struct statfs* sf) {
+@@ -1545,16 +1583,16 @@ static void normalize_statfs_type(struct statfs* sf) {
+ 
+ void custom_rom_hide_spoof_stat(const char* path, struct stat* sb) {
+     if (!is_app_process() || !path || !sb) return;
+-    const PartitionDevEntry* e = find_partition_entry(path);
+-    if (e && major(sb->st_dev) != DM_MAJOR) sb->st_dev = makedev(DM_MAJOR, e->dm_minor);
++    dev_t dev;
++    if (major(sb->st_dev) == 0 && find_covered_partition_dev(path, &dev)) sb->st_dev = dev;
+ }
+ 
+ void custom_rom_hide_spoof_statx(const char* path, struct statx* sx) {
+     if (!is_app_process() || !path || !sx) return;
+-    const PartitionDevEntry* e = find_partition_entry(path);
+-    if (e && sx->stx_dev_major != DM_MAJOR) {
+-        sx->stx_dev_major = DM_MAJOR;
+-        sx->stx_dev_minor = e->dm_minor;
++    dev_t dev;
++    if (sx->stx_dev_major == 0 && find_covered_partition_dev(path, &dev)) {
++        sx->stx_dev_major = major(dev);
++        sx->stx_dev_minor = minor(dev);
+     }
+ }
+ 
+@@ -1580,7 +1618,7 @@ void custom_rom_hide_spoof_fd_stat(int fd, struct stat* sb) {
+             if (raw_fstatat(AT_FDCWD, real_path, &real_sb, 0) == 0) *sb = real_sb;
+             else if (load_fd_meta(fd, &meta) && meta.sb_ok) *sb = meta.sb;
+         }
+-    } else if (S_ISDIR(sb->st_mode) && major(sb->st_dev) != DM_MAJOR) {
++    } else if (S_ISDIR(sb->st_mode) && major(sb->st_dev) == 0) {
+         char fd_path[512];
+         if (resolve_fd_path(fd, fd_path, sizeof(fd_path))) {
+             custom_rom_hide_spoof_stat(fd_path, sb);
+@@ -1605,7 +1643,7 @@ void custom_rom_hide_spoof_fd_statx(int fd, unsigned mask, struct statx* sx) {
+             else if (load_fd_meta(fd, &meta) && meta.sx_ok) *sx = meta.sx;
+         }
+     } else if ((sx->stx_mode == 0 || S_ISDIR(sx->stx_mode)) &&
+-               sx->stx_dev_major != DM_MAJOR) {
++               sx->stx_dev_major == 0) {
+         char fd_path[512];
+         if (resolve_fd_path(fd, fd_path, sizeof(fd_path))) {
+             custom_rom_hide_spoof_statx(fd_path, sx);
