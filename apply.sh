@@ -109,6 +109,7 @@ declare -A PROJECT=(
     [lineage-sdk]="lineage-sdk"
     [packages_apps_Evolver]="packages/apps/Evolver"
     [packages_apps_Dialer]="packages/apps/Dialer"
+    [packages_apps_GameSpace]="packages/apps/GameSpace"
     [packages_apps_LunarisDolby]="packages/apps/LunarisDolby"
     [packages_apps_Settings]="packages/apps/Settings"
     [packages_apps_Updater]="packages/apps/Updater"

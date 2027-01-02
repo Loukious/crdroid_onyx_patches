@@ -1,0 +1,146 @@
+Report a chosen physical screen DPI to single apps.
+
+Some games size their picture by the physical DPI of the screen. Fortnite aims
+for about 250 DPI, so it draws 1544x712 on a 2772x1280 screen with 447 DPI.
+
+Settings.Secure "game_physical_dpi" holds "package:dpi" pairs. Empty by default.
+
+diff --git a/services/core/java/com/android/server/display/DisplayManagerService.java b/services/core/java/com/android/server/display/DisplayManagerService.java
+index a6c3564d94eb..250d34c26a9c 100644
+--- a/services/core/java/com/android/server/display/DisplayManagerService.java
++++ b/services/core/java/com/android/server/display/DisplayManagerService.java
+@@ -116,6 +116,7 @@ import android.content.Intent;
+ import android.content.IntentFilter;
+ import android.content.pm.ActivityInfo;
+ import android.content.pm.PackageManager;
++import android.content.pm.PackageManagerInternal;
+ import android.content.pm.ParceledListSlice;
+ import android.content.pm.UserInfo;
+ import android.content.res.Resources;
+@@ -245,6 +246,7 @@ import com.android.server.display.utils.DebugUtils;
+ import com.android.server.display.utils.SensorUtils;
+ import com.android.server.input.InputManagerInternal;
+ import com.android.server.pm.UserManagerInternal;
++import com.android.server.pm.pkg.AndroidPackage;
+ import com.android.server.utils.FoldSettingProvider;
+ import com.android.server.wm.ActivityTaskManagerInternal;
+ import com.android.server.wm.DesktopModeHelper;
+@@ -570,6 +572,17 @@ public final class DisplayManagerService extends SystemService {
+     // The User ID of the current user
+     private @UserIdInt int mCurrentUserId;
+ 
++    /**
++     * Comma-separated "package:dpi" pairs. Some games size their picture by the physical DPI of
++     * the screen, so a lower value makes them draw more pixels.
++     */
++    private static final String GAME_PHYSICAL_DPI = "game_physical_dpi";
++    private static final int MIN_GAME_PHYSICAL_DPI = 100;
++    private static final int MAX_GAME_PHYSICAL_DPI = 1000;
++
++    /** Physical DPI to report by package name. Replaced as a whole, never modified. */
++    private volatile Map<String, Integer> mGamePhysicalDpi = Map.of();
++
+     // The stable device screen height and width. These are not tied to a specific display, even
+     // the default display, because they need to be stable over the course of the device's entire
+     // life, even if the default display changes (e.g. a new monitor is plugged into a PC-like
+@@ -979,6 +992,7 @@ public final class DisplayManagerService extends SystemService {
+                 dpc.onSwitchUser(newUserId, userSerial, newBrightness);
+             });
+             handleMinimalPostProcessingAllowedSettingChange();
++            updateGamePhysicalDpiSetting();
+ 
+             if (Flags.enableDisplayContentModeManagement()) {
+                 if (updateMirrorBuiltInDisplaySettingLocked(
+@@ -1052,6 +1066,7 @@ public final class DisplayManagerService extends SystemService {
+             recordTopInsetLocked(mLogicalDisplayMapper.getDisplayLocked(Display.DEFAULT_DISPLAY));
+ 
+             updateMinimalPostProcessingAllowedSettingLocked();
++            updateGamePhysicalDpiSetting();
+             updateUserDisabledHdrTypesFromSettingsLocked();
+             updateUserPreferredDisplayModeSettingsLocked();
+             if (mIsHdrOutputControlEnabled) {
+@@ -1399,6 +1414,9 @@ public final class DisplayManagerService extends SystemService {
+             mContext.getContentResolver().registerContentObserver(
+                     Settings.Secure.getUriFor(
+                         Settings.Secure.MINIMAL_POST_PROCESSING_ALLOWED), false, this);
++            mContext.getContentResolver().registerContentObserver(
++                    Settings.Secure.getUriFor(GAME_PHYSICAL_DPI), false, this,
++                    UserHandle.USER_ALL);
+ 
+             if (Flags.enableDisplayContentModeManagement()) {
+                 mContext.getContentResolver().registerContentObserver(
+@@ -1422,6 +1440,11 @@ public final class DisplayManagerService extends SystemService {
+                 return;
+             }
+ 
++            if (Settings.Secure.getUriFor(GAME_PHYSICAL_DPI).equals(uri)) {
++                updateGamePhysicalDpiSetting();
++                return;
++            }
++
+             if (Settings.Secure.getUriFor(MIRROR_BUILT_IN_DISPLAY).equals(uri)) {
+                 if (mSecondaryDisplayPolicy.forceEnableMirrorBuiltInDisplaySettingIfNeeded()) {
+                     return;
+@@ -1452,6 +1475,40 @@ public final class DisplayManagerService extends SystemService {
+         }
+     }
+ 
++    private void updateGamePhysicalDpiSetting() {
++        final String setting = Settings.Secure.getStringForUser(mContext.getContentResolver(),
++                GAME_PHYSICAL_DPI, UserHandle.USER_CURRENT);
++        final Map<String, Integer> dpiByPackage = new ArrayMap<>();
++        if (!TextUtils.isEmpty(setting)) {
++            for (String entry : setting.split(",")) {
++                final int separator = entry.indexOf(':');
++                if (separator <= 0) {
++                    continue;
++                }
++                try {
++                    final int dpi = Integer.parseInt(entry.substring(separator + 1).trim());
++                    if (dpi >= MIN_GAME_PHYSICAL_DPI && dpi <= MAX_GAME_PHYSICAL_DPI) {
++                        dpiByPackage.put(entry.substring(0, separator).trim(), dpi);
++                    }
++                } catch (NumberFormatException e) {
++                    Slog.w(TAG, "Ignoring invalid game DPI: " + entry);
++                }
++            }
++        }
++        mGamePhysicalDpi = dpiByPackage;
++    }
++
++    /** Returns the physical DPI to report to the calling app, or 0 for the real one. */
++    private int getGamePhysicalDpi(DisplayInfo info, int callingUid) {
++        final Map<String, Integer> dpiByPackage = mGamePhysicalDpi;
++        if (dpiByPackage.isEmpty() || info.type != Display.TYPE_INTERNAL || !isApp(callingUid)) {
++            return 0;
++        }
++        final PackageManagerInternal pm = LocalServices.getService(PackageManagerInternal.class);
++        final AndroidPackage pkg = pm != null ? pm.getPackage(callingUid) : null;
++        return pkg != null ? dpiByPackage.getOrDefault(pkg.getPackageName(), 0) : 0;
++    }
++
+     private void updateMinimalPostProcessingAllowedSettingLocked() {
+         setMinimalPostProcessingAllowed(Settings.Secure.getIntForUser(
+                 mContext.getContentResolver(), Settings.Secure.MINIMAL_POST_PROCESSING_ALLOWED,
+@@ -1657,8 +1714,9 @@ public final class DisplayManagerService extends SystemService {
+             DisplayInfo info, int callingUid) {
+         boolean hasPresentationOverride = hasPresentationOverride(info, callingUid);
+         float frameRateOverrideHz = getFrameRateOverrideHz(frameRateOverrides, info, callingUid);
++        final int gamePhysicalDpi = getGamePhysicalDpi(info, callingUid);
+ 
+-        if (!hasPresentationOverride
++        if (!hasPresentationOverride && gamePhysicalDpi == 0
+                 && frameRateOverrideHz == Display.INVALID_DISPLAY_REFRESH_RATE) {
+             return info;
+         }
+@@ -1672,6 +1730,10 @@ public final class DisplayManagerService extends SystemService {
+         if (hasPresentationOverride) {
+             overriddenInfo.flags &= ~Display.FLAG_PRESENTATION;
+         }
++        if (gamePhysicalDpi != 0) {
++            overriddenInfo.physicalXDpi = gamePhysicalDpi;
++            overriddenInfo.physicalYDpi = gamePhysicalDpi;
++        }
+ 
+         return overriddenInfo;
+     }

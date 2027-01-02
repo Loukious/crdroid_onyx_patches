@@ -1,0 +1,493 @@
+Per game: a reported screen DPI, and turning off USB and wireless debugging.
+
+Debugging comes back once the processes of the game are gone, so a game in the
+background cannot see it either.
+
+diff --git a/app/src/main/kotlin/com/crdroid/gamespace/GameSpace.kt b/app/src/main/kotlin/com/crdroid/gamespace/GameSpace.kt
+index 5821464..5519c5e 100644
+--- a/app/src/main/kotlin/com/crdroid/gamespace/GameSpace.kt
++++ b/app/src/main/kotlin/com/crdroid/gamespace/GameSpace.kt
+@@ -17,6 +17,7 @@
+ package com.crdroid.gamespace
+ 
+ import android.app.Application
++import com.crdroid.gamespace.data.DebuggingGuard
+ import com.crdroid.gamespace.data.GameSession
+ import dagger.hilt.android.HiltAndroidApp
+ import javax.inject.Inject
+@@ -25,10 +26,12 @@ import javax.inject.Inject
+ class GameSpace : Hilt_GameSpace() {
+ 
+     @Inject lateinit var session: GameSession
++    @Inject lateinit var debuggingGuard: DebuggingGuard
+ 
+     override fun onCreate() {
+         super.onCreate()
+         // Restore settings left behind if the process died mid-session.
+         session.unregister()
++        debuggingGuard.restore()
+     }
+ }
+diff --git a/app/src/main/kotlin/com/crdroid/gamespace/data/AppSettings.kt b/app/src/main/kotlin/com/crdroid/gamespace/data/AppSettings.kt
+index aced303..1e59ef6 100644
+--- a/app/src/main/kotlin/com/crdroid/gamespace/data/AppSettings.kt
++++ b/app/src/main/kotlin/com/crdroid/gamespace/data/AppSettings.kt
+@@ -47,6 +47,17 @@ class AppSettings @Inject constructor(private val context: Context) {
+         get() = db.getBoolean(KEY_AUTO_BRIGHTNESS_DISABLE, true)
+         set(it) = db.edit().putBoolean(KEY_AUTO_BRIGHTNESS_DISABLE, it).apply()
+ 
++    /** Games that run with USB and wireless debugging turned off. */
++    private var noAdbGames: Set<String>
++        get() = db.getStringSet(KEY_ADB_DISABLE_GAMES, null)?.toSet() ?: emptySet()
++        set(value) = db.edit().putStringSet(KEY_ADB_DISABLE_GAMES, value).apply()
++
++    fun isAdbDisabledFor(packageName: String) = packageName in noAdbGames
++
++    fun setAdbDisabledFor(packageName: String, disabled: Boolean) {
++        noAdbGames = if (disabled) noAdbGames + packageName else noAdbGames - packageName
++    }
++
+     var noThreeScreenshot
+         get() = db.getBoolean(KEY_3SCREENSHOT_DISABLE, false)
+         set(it) = db.edit().putBoolean(KEY_3SCREENSHOT_DISABLE, it).apply()
+@@ -189,6 +200,7 @@ class AppSettings @Inject constructor(private val context: Context) {
+     companion object {
+         const val KEY_REFRESH_RATE_LOCK = "gamespace_refresh_rate_lock"
+         const val KEY_AUTO_BRIGHTNESS_DISABLE = "gamespace_auto_brightness_disabled"
++        const val KEY_ADB_DISABLE_GAMES = "gamespace_adb_disabled_games"
+         const val KEY_3SCREENSHOT_DISABLE = "gamespace_tfgesture_disabled"
+         const val KEY_STAY_AWAKE = "gamespace_stay_awake"
+         const val KEY_SESSION_SUMMARY = "gamespace_session_summary"
+diff --git a/app/src/main/kotlin/com/crdroid/gamespace/data/DebuggingGuard.kt b/app/src/main/kotlin/com/crdroid/gamespace/data/DebuggingGuard.kt
+new file mode 100644
+index 0000000..81d9fe8
+--- /dev/null
++++ b/app/src/main/kotlin/com/crdroid/gamespace/data/DebuggingGuard.kt
+@@ -0,0 +1,130 @@
++/*
++ * Copyright (C) 2026 crDroid Android Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package com.crdroid.gamespace.data
++
++import android.annotation.SuppressLint
++import android.app.ActivityManager
++import android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_GONE
++import android.content.Context
++import android.content.pm.PackageManager
++import android.util.Log
++
++/**
++ * Keeps USB and wireless debugging off from the start of a selected game until its processes are
++ * gone. A game in the background still counts as running. Only used on the main thread.
++ */
++class DebuggingGuard(
++    private val context: Context,
++    private val appSettings: AppSettings,
++    private val systemSettings: SystemSettings,
++) {
++
++    private val db by lazy { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
++    private val activityManager by lazy { context.getSystemService(ActivityManager::class.java) }
++
++    /** Games that keep debugging off. Saved, as this process can restart before they end. */
++    private val games: Set<String>
++        get() = db.getStringSet(KEY_GAMES, null)?.toSet() ?: emptySet()
++
++    private val uidListener = ActivityManager.OnUidImportanceListener { _, importance ->
++        if (importance >= IMPORTANCE_GONE) context.mainExecutor.execute(::releaseClosedGames)
++    }
++    private var listening = false
++
++    /** Picks up where a previous process or boot left off. */
++    fun restore() {
++        if (games.isEmpty()) return
++        listen(true)
++        releaseClosedGames()
++    }
++
++    fun onGameStart(packageName: String) {
++        if (!appSettings.isAdbDisabledFor(packageName)) return
++        val usb = systemSettings.usbDebugging
++        val wireless = systemSettings.wirelessDebugging
++        // Saved before the change, or a crash in between would leave debugging off
++        save(
++            games + packageName,
++            usb || db.getBoolean(KEY_USB, false),
++            wireless || db.getBoolean(KEY_WIRELESS, false),
++        )
++        if (usb) systemSettings.usbDebugging = false
++        if (wireless) systemSettings.wirelessDebugging = false
++        listen(true)
++    }
++
++    fun onGameLeave() {
++        if (games.isNotEmpty()) releaseClosedGames()
++    }
++
++    fun release(packageName: String) {
++        if (packageName in games) keepOnly(games - packageName)
++    }
++
++    private fun releaseClosedGames() {
++        val running = games.filterTo(mutableSetOf(), ::isRunning)
++        if (running != games) keepOnly(running)
++    }
++
++    private fun keepOnly(remaining: Set<String>) {
++        if (remaining.isNotEmpty()) {
++            save(remaining, db.getBoolean(KEY_USB, false), db.getBoolean(KEY_WIRELESS, false))
++            return
++        }
++        listen(false)
++        if (db.getBoolean(KEY_USB, false)) systemSettings.usbDebugging = true
++        if (db.getBoolean(KEY_WIRELESS, false)) systemSettings.wirelessDebugging = true
++        save(emptySet(), usb = false, wireless = false)
++        Log.i(TAG, "No selected game is running, debugging restored")
++    }
++
++    private fun isRunning(packageName: String): Boolean = try {
++        val uid = context.packageManager.getPackageUid(
++            packageName, PackageManager.PackageInfoFlags.of(0)
++        )
++        activityManager.getUidImportance(uid) < IMPORTANCE_GONE
++    } catch (e: PackageManager.NameNotFoundException) {
++        false
++    }
++
++    private fun listen(enable: Boolean) {
++        if (listening == enable) return
++        listening = enable
++        if (enable) {
++            activityManager.addOnUidImportanceListener(uidListener, IMPORTANCE_GONE - 1)
++        } else {
++            activityManager.removeOnUidImportanceListener(uidListener)
++        }
++    }
++
++    // Written right away, so that a crash cannot lose what to restore
++    @SuppressLint("ApplySharedPref")
++    private fun save(games: Set<String>, usb: Boolean, wireless: Boolean) {
++        db.edit()
++            .putStringSet(KEY_GAMES, games)
++            .putBoolean(KEY_USB, usb)
++            .putBoolean(KEY_WIRELESS, wireless)
++            .commit()
++    }
++
++    private companion object {
++        const val TAG = "DebuggingGuard"
++        const val PREFS_NAME = "debugging_guard"
++        const val KEY_GAMES = "games"
++        const val KEY_USB = "usb"
++        const val KEY_WIRELESS = "wireless"
++    }
++}
+diff --git a/app/src/main/kotlin/com/crdroid/gamespace/data/SystemSettings.kt b/app/src/main/kotlin/com/crdroid/gamespace/data/SystemSettings.kt
+index 1c167f2..b026819 100644
+--- a/app/src/main/kotlin/com/crdroid/gamespace/data/SystemSettings.kt
++++ b/app/src/main/kotlin/com/crdroid/gamespace/data/SystemSettings.kt
+@@ -164,6 +164,47 @@ class SystemSettings @Inject constructor(
+             gameModeUtils.setupBatteryMode(games.isNotEmpty())
+         }
+ 
++    var usbDebugging
++        get() = Settings.Global.getInt(resolver, Settings.Global.ADB_ENABLED, 0) != 0
++        set(value) = putDebugging(Settings.Global.ADB_ENABLED, value)
++
++    var wirelessDebugging
++        get() = Settings.Global.getInt(resolver, Settings.Global.ADB_WIFI_ENABLED, 0) != 0
++        set(value) = putDebugging(Settings.Global.ADB_WIFI_ENABLED, value)
++
++    private fun putDebugging(key: String, enabled: Boolean) {
++        // Throws if the user is not allowed to use debugging features
++        runCatching { Settings.Global.putInt(resolver, key, enabled.toInt()) }
++    }
++
++    /** Physical screen DPI reported to each game, read by DisplayManagerService. */
++    private var gameDpis: Map<String, Int>
++        get() =
++            Settings.Secure.getStringForUser(
++                resolver, GAME_PHYSICAL_DPI, UserHandle.USER_CURRENT
++            )
++                ?.split(",")
++                ?.mapNotNull { entry ->
++                    val dpi = entry.substringAfter(':', "").toIntOrNull()
++                    dpi?.let { entry.substringBefore(':') to it }
++                }
++                ?.toMap() ?: emptyMap()
++        set(dpis) {
++            Settings.Secure.putStringForUser(
++                resolver, GAME_PHYSICAL_DPI,
++                dpis.entries.joinToString(",") { "${it.key}:${it.value}" },
++                UserHandle.USER_CURRENT
++            )
++        }
++
++    fun getGameDpi(packageName: String): Int = gameDpis[packageName] ?: DPI_DEFAULT
++
++    fun setGameDpi(packageName: String, dpi: Int) {
++        val dpis = gameDpis
++        val updated = if (dpi == DPI_DEFAULT) dpis - packageName else dpis + (packageName to dpi)
++        if (updated != dpis) gameDpis = updated
++    }
++
+     var autoGameDetect
+         get() =
+             Settings.System.getIntForUser(
+@@ -204,4 +245,9 @@ class SystemSettings @Inject constructor(
+         }
+ 
+     private fun Boolean.toInt() = if (this) 1 else 0
++
++    companion object {
++        const val DPI_DEFAULT = 0
++        private const val GAME_PHYSICAL_DPI = "game_physical_dpi"
++    }
+ }
+diff --git a/app/src/main/kotlin/com/crdroid/gamespace/gamebar/SessionService.kt b/app/src/main/kotlin/com/crdroid/gamespace/gamebar/SessionService.kt
+index 658068b..50f9fd0 100644
+--- a/app/src/main/kotlin/com/crdroid/gamespace/gamebar/SessionService.kt
++++ b/app/src/main/kotlin/com/crdroid/gamespace/gamebar/SessionService.kt
+@@ -31,6 +31,7 @@ import android.os.Looper
+ import android.util.Log
+ import android.view.WindowManager
+ import com.crdroid.gamespace.data.AppSettings
++import com.crdroid.gamespace.data.DebuggingGuard
+ import com.crdroid.gamespace.data.GameOptimizationManager
+ import com.crdroid.gamespace.data.GameSession
+ import com.crdroid.gamespace.data.SystemSettings
+@@ -51,6 +52,7 @@ class SessionService : Hilt_SessionService() {
+     @Inject lateinit var appSettings: AppSettings
+     @Inject lateinit var settings: SystemSettings
+     @Inject lateinit var session: GameSession
++    @Inject lateinit var debuggingGuard: DebuggingGuard
+     @Inject lateinit var screenUtils: ScreenUtils
+     @Inject lateinit var gameModeUtils: GameModeUtils
+     @Inject lateinit var callListener: CallListener
+@@ -157,6 +159,8 @@ class SessionService : Hilt_SessionService() {
+             Log.d(TAG, "Session already active for $packageName")
+             return
+         }
++        // First, so that debugging is off before the game can look
++        debuggingGuard.onGameStart(packageName)
+         
+         if (currentPackage != null) {
+             stopGameSession()
+@@ -196,6 +200,7 @@ class SessionService : Hilt_SessionService() {
+         session.unregister()
+         callListener.destroy()
+         restoreAutoDnd()
++        debuggingGuard.onGameLeave()
+ 
+         currentPackage = null
+         ThreeFingerStateService.update(this, null)
+diff --git a/app/src/main/kotlin/com/crdroid/gamespace/settings/PerAppSettingsActivity.kt b/app/src/main/kotlin/com/crdroid/gamespace/settings/PerAppSettingsActivity.kt
+index 400ab40..45c8838 100644
+--- a/app/src/main/kotlin/com/crdroid/gamespace/settings/PerAppSettingsActivity.kt
++++ b/app/src/main/kotlin/com/crdroid/gamespace/settings/PerAppSettingsActivity.kt
+@@ -43,6 +43,7 @@ import com.crdroid.gamespace.ui.preferences.ListPreference
+ import com.crdroid.gamespace.ui.preferences.PreferenceGroup
+ import com.crdroid.gamespace.ui.preferences.SettingsList
+ import com.crdroid.gamespace.ui.preferences.SettingsScaffold
++import com.crdroid.gamespace.ui.preferences.SwitchPreference
+ import com.crdroid.gamespace.ui.theme.GameSpaceIcon
+ import com.crdroid.gamespace.ui.theme.GameSpaceTheme
+ import com.crdroid.gamespace.ui.viewmodel.PerAppSettingsViewModel
+@@ -106,6 +107,29 @@ class PerAppSettingsActivity : Hilt_PerAppSettingsActivity() {
+                     onValueChange = viewModel::updatePreferredMode,
+                 )
+             }
++            item {
++                val options = viewModel.dpiOptions
++                val dpi = viewModel.reportedDpi
++                val label = options.firstOrNull { it.first == dpi }?.second
++                    ?: stringResource(R.string.per_app_dpi_value, dpi)
++                ListPreference(
++                    title = stringResource(R.string.per_app_dpi_title),
++                    icon = R.drawable.ic_qs_tile_screenshot,
++                    options = options,
++                    value = dpi,
++                    onValueChange = viewModel::updateReportedDpi,
++                    summary = stringResource(R.string.per_app_dpi_summary, label),
++                )
++            }
++            item {
++                SwitchPreference(
++                    title = stringResource(R.string.per_app_adb_title),
++                    summary = stringResource(R.string.per_app_adb_summary),
++                    icon = R.drawable.ic_lock,
++                    checked = viewModel.adbDisabled,
++                    onCheckedChange = viewModel::updateAdbDisabled,
++                )
++            }
+             if (viewModel.angleFeatureAvailable) {
+                 item {
+                     ListPreference(
+diff --git a/app/src/main/kotlin/com/crdroid/gamespace/ui/viewmodel/PerAppSettingsViewModel.kt b/app/src/main/kotlin/com/crdroid/gamespace/ui/viewmodel/PerAppSettingsViewModel.kt
+index 525a8a6..0acf1d8 100644
+--- a/app/src/main/kotlin/com/crdroid/gamespace/ui/viewmodel/PerAppSettingsViewModel.kt
++++ b/app/src/main/kotlin/com/crdroid/gamespace/ui/viewmodel/PerAppSettingsViewModel.kt
+@@ -26,6 +26,8 @@ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.setValue
+ import androidx.lifecycle.ViewModel
+ import com.crdroid.gamespace.R
++import com.crdroid.gamespace.data.AppSettings
++import com.crdroid.gamespace.data.DebuggingGuard
+ import com.crdroid.gamespace.data.SystemSettings
+ import com.crdroid.gamespace.utils.GameModeUtils
+ import dagger.hilt.android.lifecycle.HiltViewModel
+@@ -35,6 +37,8 @@ import javax.inject.Inject
+ @HiltViewModel
+ class PerAppSettingsViewModel @Inject constructor(
+     @ApplicationContext private val context: Context,
++    private val appSettings: AppSettings,
++    private val debuggingGuard: DebuggingGuard,
+     private val systemSettings: SystemSettings,
+     private val gameModeUtils: GameModeUtils
+ ) : ViewModel() {
+@@ -57,6 +61,12 @@ class PerAppSettingsViewModel @Inject constructor(
+     var angleFeatureAvailable by mutableStateOf(false)
+         private set
+ 
++    var reportedDpi by mutableIntStateOf(SystemSettings.DPI_DEFAULT)
++        private set
++
++    var adbDisabled by mutableStateOf(false)
++        private set
++
+     val gameModeOptions = listOf(
+         GameManager.GAME_MODE_STANDARD to context.getString(R.string.game_mode_balanced),
+         GameManager.GAME_MODE_PERFORMANCE to context.getString(R.string.game_mode_performance),
+@@ -69,6 +79,10 @@ class PerAppSettingsViewModel @Inject constructor(
+         GameModeUtils.DRIVER_CHOICE_NATIVE to context.getString(R.string.per_app_angle_native),
+     )
+ 
++    val dpiOptions =
++        listOf(SystemSettings.DPI_DEFAULT to context.getString(R.string.per_app_dpi_default)) +
++            DPI_CHOICES.map { it to context.getString(R.string.per_app_dpi_value, it) }
++
+     fun loadGame(pkg: String): Boolean {
+         if (pkg.isEmpty()) return false
+         val pm = context.packageManager
+@@ -85,6 +99,8 @@ class PerAppSettingsViewModel @Inject constructor(
+         angleFeatureAvailable =
+             gameModeUtils.findAnglePackage()?.isEnabled == true && gameModeUtils.isVulkanSupported()
+         angleDriverChoice = gameModeUtils.getAngleDriverChoice(pkg)
++        reportedDpi = systemSettings.getGameDpi(pkg)
++        adbDisabled = appSettings.isAdbDisabledFor(pkg)
+         return true
+     }
+ 
+@@ -97,4 +113,19 @@ class PerAppSettingsViewModel @Inject constructor(
+         angleDriverChoice = choice
+         gameModeUtils.setAngleDriverChoice(packageName, choice)
+     }
++
++    fun updateReportedDpi(dpi: Int) {
++        reportedDpi = dpi
++        systemSettings.setGameDpi(packageName, dpi)
++    }
++
++    fun updateAdbDisabled(disabled: Boolean) {
++        adbDisabled = disabled
++        appSettings.setAdbDisabledFor(packageName, disabled)
++        if (!disabled) debuggingGuard.release(packageName)
++    }
++
++    private companion object {
++        val DPI_CHOICES = listOf(400, 350, 300, 250, 200, 180)
++    }
+ }
+diff --git a/app/src/main/kotlin/com/crdroid/gamespace/ui/viewmodel/SettingsViewModel.kt b/app/src/main/kotlin/com/crdroid/gamespace/ui/viewmodel/SettingsViewModel.kt
+index 1068557..ad56e7b 100644
+--- a/app/src/main/kotlin/com/crdroid/gamespace/ui/viewmodel/SettingsViewModel.kt
++++ b/app/src/main/kotlin/com/crdroid/gamespace/ui/viewmodel/SettingsViewModel.kt
+@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.asImageBitmap
+ import androidx.core.graphics.drawable.toBitmap
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
++import com.crdroid.gamespace.data.AppSettings
++import com.crdroid.gamespace.data.DebuggingGuard
+ import com.crdroid.gamespace.data.GameOptimizationManager
+ import com.crdroid.gamespace.data.SystemSettings
+ import com.crdroid.gamespace.data.UserGame
+@@ -58,6 +60,8 @@ private data class GameArt(val version: Long, val icon: ImageBitmap, val color:
+ @HiltViewModel
+ class SettingsViewModel @Inject constructor(
+     @ApplicationContext private val context: Context,
++    private val appSettings: AppSettings,
++    private val debuggingGuard: DebuggingGuard,
+     private val systemSettings: SystemSettings,
+     private val gameModeUtils: GameModeUtils,
+     private val optimization: GameOptimizationManager,
+@@ -192,6 +196,9 @@ class SettingsViewModel @Inject constructor(
+         }
+ 
+         gameModeUtils.setAngleDriverChoice(packageName, GameModeUtils.DRIVER_CHOICE_DEFAULT)
++        systemSettings.setGameDpi(packageName, SystemSettings.DPI_DEFAULT)
++        appSettings.setAdbDisabledFor(packageName, false)
++        debuggingGuard.release(packageName)
+         systemSettings.userGames = systemSettings.userGames.filter { it.packageName != packageName }
+         loadGames()
+     }
+diff --git a/app/src/main/kotlin/com/crdroid/gamespace/utils/di/MainModule.kt b/app/src/main/kotlin/com/crdroid/gamespace/utils/di/MainModule.kt
+index a02fbb6..d555f75 100644
+--- a/app/src/main/kotlin/com/crdroid/gamespace/utils/di/MainModule.kt
++++ b/app/src/main/kotlin/com/crdroid/gamespace/utils/di/MainModule.kt
+@@ -17,6 +17,7 @@ package com.crdroid.gamespace.utils.di
+ 
+ import android.content.Context
+ import com.crdroid.gamespace.data.AppSettings
++import com.crdroid.gamespace.data.DebuggingGuard
+ import com.crdroid.gamespace.data.GameOptimizationManager
+ import com.crdroid.gamespace.data.GameSession
+ import com.crdroid.gamespace.data.SystemSettings
+@@ -57,6 +58,14 @@ object MainModule {
+     fun provideSystemSettings(@ApplicationContext context: Context, gameModeUtils: GameModeUtils) =
+         SystemSettings(context, gameModeUtils)
+ 
++    @Provides
++    @Singleton
++    fun provideDebuggingGuard(
++        @ApplicationContext context: Context,
++        appSettings: AppSettings,
++        systemSettings: SystemSettings,
++    ) = DebuggingGuard(context, appSettings, systemSettings)
++
+     @Provides
+     @Singleton
+     fun provideGameSession(
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index d676060..48fa512 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -43,11 +43,17 @@
+     <string name="per_app_title">Configure Game</string>
+     <string name="per_app_mode_title">Preferred Mode</string>
+     <string name="per_app_angle_title">Graphics driver</string>
++    <string name="per_app_dpi_title">Reported screen DPI</string>
++    <string name="per_app_dpi_default">Default</string>
++    <string name="per_app_dpi_value">%1$d DPI</string>
++    <string name="per_app_dpi_summary">%1$s. Lower values can make a game sharper but need more GPU power. Restart the game to apply.</string>
+     <string name="per_app_unregister">Remove %1$s from library</string>
+     <string name="per_app_angle_default">Default</string>
+     <string name="per_app_angle_native">Native</string>
+ 
+     <!-- Disable ADB debugging -->
++    <string name="per_app_adb_title">Turn off USB debugging</string>
++    <string name="per_app_adb_summary">Also turns off wireless debugging. Both come back once the game is closed, not when it is only in the background.</string>
+ 
+     <!-- Ringer Mode -->
+     <string name="in_game_calls_title">In-game call</string>

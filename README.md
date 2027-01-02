@@ -50,6 +50,11 @@ onto QPR2, so conflicts were resolved as 3-way merges. Notable adaptations:
   kept.
 - `frameworks_base/0029`, `packages_apps_Evolver/0005`: keep the "Select USB mode" popup off by default,
   as a stray tap on it can share files with the USB host. Evolution X turns it on.
+- `frameworks_base/0030`, `packages_apps_GameSpace/0001`: Game Space > a game > Reported screen DPI gives
+  that game a different physical screen DPI. Some games pick their resolution by it: Fortnite draws
+  1544x712 at the real 447 DPI. Lower values mean more pixels and GPU load. Off by default.
+- `packages_apps_GameSpace/0001` also lets each game turn off USB and wireless debugging until it is closed. Off by
+  default.
 - `vendor_gms/0003` and [its builder](tools/onyx-launcher-recents/README.md): the Recents app menu of
   Pixel Launcher can uninstall, lock, kill and open an app in a floating window.
 - `device_xiaomi_onyx/0034`: Android's performance hint sessions were not configured, so the power HAL
